@@ -3,7 +3,7 @@
              x:Class="SeasonsInstaller.App"
              RequestedThemeVariant="Light">
   <Application.Styles>
-    <FluentTheme />
+    <ClassicTheme />
   </Application.Styles>
   <Application.Resources>
     <ResourceDictionary>

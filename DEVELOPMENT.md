@@ -2,15 +2,18 @@
 
 ```
 install_files/     the mod, laid out exactly like the game folder (ExpansionPack8/, GameData/, ...)
-installer_src/     Avalonia 12 / .NET 10 Native AOT installer (autorun-style menu)
-  Assets/          background, buttons, Maxis tiles, sounds, icon, about picture
+installer_assets/  art shared by both setups: background, buttons, Maxis tiles, sounds, icon, about picture,
+                   title.png (backdrop title), wizard/wizard<N>.bmp (wizard side pictures)
+installer_src/     Avalonia 12 / .NET 10 Native AOT installer (autorun-style menu); embeds installer_assets as Assets/
   docs/INSTALL.txt readme shown by "More Information" (shipped inside the package)
-  tools/           make_payload.py, append_payload.py, test_installer.py, extract_buttons.py
+  tools/           make_payload.py, append_payload.py, test_installer.py, extract_buttons.py, make_iso.py,
+                   make_manual_zip.py, make_title.py + make_wizard_art.py (bake title.png / wizard BMPs, need Pillow)
+installer_9x/      Windows 95/98/ME/XP/7 setup (C++ / Win32, Open Watcom), see below
 tools/FarPack/     .NET console tool that packs install_files/ExpansionPack8/far/ into ExpansionPack8.far (+ verify_far.py)
 VERSION            base version for development builds
 ```
 
-The game files in `install_files/` are stored with **Git LFS**. Run `git lfs install` once on a new machine before cloning.
+The game files in `install_files/` and the installer art in `installer_assets/` are stored with **Git LFS**. Run `git lfs install` once on a new machine before cloning.
 
 `ExpansionPack8/ExpansionPack8.far` is **not committed** (it is git-ignored): `install_files/ExpansionPack8/far/` holds
 its members as separate .iff files, so a release only adds the objects that changed. CI packs them with
@@ -30,7 +33,16 @@ The workflow (`.github/workflows/build.yml`, Windows runner) then:
    journal recovery, repair, uninstall on a fake game folder, plus a real-package install/uninstall;
 3. builds the payload (mod files + `manifest.json` with every file's size and SHA-256 + readme + Avalonia's
    native DLLs) and appends it to the exe, so **one exe** is all that ships;
-4. zips it as `TheSimsSeasons-1.2.0.zip` (`SeasonsSetup.exe` + `version.txt`) and attaches it to a GitHub Release.
+4. packages the release files and attaches them to a GitHub Release:
+   - `TheSimsSeasons-Win10.zip`: `SeasonsSetup.exe` + `version.txt`
+   - `TheSimsSeasons-Win98.zip`: the Windows 9x setup (see below) + `version.txt`
+   - `TheSimsSeasons-Win10.iso` / `-Win98.iso`: CD images of those folders with an `AUTORUN.INF` (opens the setup,
+     uses its icon, sets the drive label), ISO 9660 + Joliet, made by `installer_src/tools/make_iso.py` (pycdlib)
+   - `TheSimsSeasons-Manual.zip`: `Game Files/`, one `Mods - <game version>/` folder per edition, the Windows 98/XP
+     mod loader and a README for copying by hand, made by `installer_src/tools/make_manual_zip.py`
+
+   The names carry no version, so `releases/latest/download/<file>` links are stable. Tags always make a full
+   release (never a pre-release), so "latest" includes beta tags.
 
 The workflow also downloads the latest [SimsModLoader](https://github.com/SimReMods/SimsModLoader/releases) assets,
 one zip per mod and game edition, and merges them into the package as edition-specific files:
@@ -80,6 +92,14 @@ Everything it knows lives in `<game>/SeasonsSetup/`:
 
 Support / scripting: `SeasonsSetup.exe --cli status|install|uninstall|recover "<game folder>"` and `--cli version`.
 
+UI: Install on the autorun menu opens the setup wizard (`SetupWindow`, maximized). `--wizard` opens the wizard directly
+and `--screenshot <file.png>` saves a screenshot of the first window and exits (needs a payload). Images in
+`installer_assets/wizard/` (180x334 BMPs, one per wizard page, also used by the Windows 9x setup) appear on the
+wizard's left side; without any, the menu art is used. To change them, run
+`installer_src/tools/make_wizard_art.py <pictures...>`: it crops them to 180x334, adds the raised bevel of the original
+Maxis setup pictures and writes metadata-free 24-bit BMPs.
+The backdrop title is `installer_assets/title.png` from `installer_src/tools/make_title.py`.
+
 ## Local development (macOS)
 
 ```
@@ -94,3 +114,36 @@ python3 tools/test_installer.py --exe /tmp/pub/SeasonsSetup --real /tmp/files --
 
 A `payload.zip` (from `make_payload.py`) next to the executable is also picked up, for UI testing.
 
+
+## Windows 9x setup (`installer_9x/`)
+
+A separate setup for Windows 95/98/ME/XP/7, i.e. everything the .NET 10 setup can't run on (C++ / plain ANSI
+Win32, also runs on newer Windows), with the same autorun menu and InstallShield-style wizard as the modern setup.
+Built with Open Watcom 2.0 and Python 3 (CI installs Open Watcom with `open-watcom/setup-watcom`):
+
+    installer_9x\build.bat                       (uses C:\WATCOM, or set WATCOM=...)
+    python installer_9x\make_package.py build\payload.zip installer_9x\SETUP9X.EXE dist\win9x --zip dist\TheSimsSeasons-Win98.zip
+
+- `make_art.py` (run by build.bat) converts the `installer_assets` art into BMPs under `installer_9x/art/` (the
+  wizard pictures, and the title as picture + mask)
+  (generated, not committed): button states and the "More Information" panel are composited onto the menu background
+  at the modern setup's positions, because Windows 98 has no PNG support or dependable alpha blending. It also writes
+  `art/art.h` with the positions.
+- `setup9x.cpp` is the menu, `wizard.cpp` the backdrop + wizard + About box, `install.cpp` the install logic.
+- The package is `SETUP9X.EXE` plus `DATA\` holding the common files and the Complete Collection (`cc`) files from
+  the normal payload, `DATA\MANIFEST.TXT` (`version=<v>`, then `<size><TAB><path>` per file) and `DATA\README.TXT`
+  (More Information). Paths must be ASCII.
+- Setup finds the game via `HKLM\SOFTWARE\Maxis\The Sims\InstallPath` (or Browse), moves every original file it
+  replaces to `<game>\SeasonsSetup\backup` and lists what it did in `<game>\SeasonsSetup\STATE9X.TXT`; Uninstall
+  deletes the installed files, puts the originals back and removes the folders it created. There is no rollback (a
+  failed install is recorded so it can be finished or removed) and no saved-game backup. It refuses folders where the
+  modern setup installed Seasons (`SeasonsSetup\state.json`).
+- Mod loader: `winmm.dll` (from the mod zips) needs Windows 7+ and keeps the game from starting on XP, so setup only
+  installs it on Windows 8 and newer. On Windows
+  95/98/ME/NT/2000/XP/Vista/7 setup installs SimsModLoader's `gimex_loader.dll` (`modloader_98_xp.zip`, packaged with
+  `make_package.py --old-loader`) as `gimex.dll` instead. It renames the game's own `gimex.dll` to `gimex_orig.dll`
+  (state line `G`), which the loader passes everything on to, and moves an existing `winmm.dll` into the backup.
+  Uninstall deletes the loader and renames `gimex_orig.dll` back. In `MANIFEST.TXT`, `winmm.dll` is marked `new` and
+  the loader `old` with its source file in DATA.
+- While copying, the wizard is hidden and a small status box in the bottom right corner of the backdrop shows the
+  file and percentage (same in the modern setup).

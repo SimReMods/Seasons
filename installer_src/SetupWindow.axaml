@@ -1,0 +1,135 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:classic="clr-namespace:Classic.Avalonia.Theme;assembly=Classic.Avalonia.Theme"
+        x:Class="SeasonsInstaller.SetupWindow"
+        Title="The Sims: Seasons Setup"
+        Icon="/Assets/setup.ico"
+        Width="1024" Height="768" MinWidth="560" MinHeight="430"
+        WindowState="Maximized"
+        WindowStartupLocation="CenterScreen">
+
+  <!-- Classic full-screen setup backdrop: blue fading to black, product name top left. -->
+  <Panel>
+    <Panel.Background>
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0" Color="#0000FF" />
+        <GradientStop Offset="1" Color="#000000" />
+      </LinearGradientBrush>
+    </Panel.Background>
+
+    <!-- product name: bevelled silver title baked by tools/make_title.py (same image as the Windows 9x setup) -->
+    <Image Source="avares://SeasonsSetup/Assets/title.png" Stretch="None" IsHitTestVisible="False"
+           HorizontalAlignment="Left" VerticalAlignment="Top" Margin="28,18,0,0"
+           RenderOptions.BitmapInterpolationMode="None" />
+
+    <!-- while copying: installer_assets/install/<N>.bmp in the middle, each for 10 seconds in a loop (only scaled
+         down when the window is too small), like the original setup (same in the Windows 9x setup) -->
+    <Image Name="InstallSlide" IsVisible="False" IsHitTestVisible="False" Stretch="Uniform" StretchDirection="DownOnly"
+           Margin="16,83,16,16" HorizontalAlignment="Center" VerticalAlignment="Center"
+           RenderOptions.BitmapInterpolationMode="HighQuality" />
+
+    <!-- The wizard dialog (InstallShield style). Colours taken from real InstallShield screenshots:
+         page/button strip #F2F2F2, welcome text area and header band #FFFFFF, separators #BEBEBE over #F7F7F7. -->
+    <classic:ClassicBorderDecorator Name="WizardDialog" BorderStyle="Raised" BorderThickness="2" Background="#F2F2F2"
+                                    Width="540" Height="410"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center">
+      <DockPanel>
+        <!-- caption bar -->
+        <Border DockPanel.Dock="Top" Height="20" Padding="4,0,2,0">
+          <Border.Background>
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+              <GradientStop Offset="0" Color="#000080" />
+              <GradientStop Offset="1" Color="#1084D0" />
+            </LinearGradientBrush>
+          </Border.Background>
+          <DockPanel>
+            <Button Name="CloseButton" DockPanel.Dock="Right" Width="18" Height="15" Padding="0"
+                    VerticalAlignment="Center" Click="OnCancel">
+              <Path Data="M0,0 L7,7 M7,0 L0,7" Stroke="Black" StrokeThickness="1.6"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Button>
+            <TextBlock Name="CaptionText" Text="The Sims: Seasons Setup" Foreground="White" FontWeight="Bold"
+                       VerticalAlignment="Center" />
+          </DockPanel>
+        </Border>
+
+        <!-- separator (brand label on interior pages) and buttons -->
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,11">
+          <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,13">
+            <TextBlock Name="BrandLabel" Grid.Column="0" Text="SimReMods" Foreground="#CCCCCC"
+                       Margin="2,0,4,0" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+              <Border Height="1" Background="#BEBEBE" />
+              <Border Height="1" Background="#F7F7F7" />
+            </StackPanel>
+          </Grid>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,13,0">
+            <Button Name="BackButton" Content="&lt; Back" Width="92" Height="26" Click="OnBack" />
+            <Button Name="NextButton" Content="Next &gt;" Width="92" Height="26" IsDefault="True" Click="OnNext" />
+            <Button Name="CancelButton" Content="Cancel" Width="92" Height="26" Margin="12,0,0,0" Click="OnCancel" />
+          </StackPanel>
+        </StackPanel>
+
+        <!-- every page: picture column on the left (one of installer_assets/wizard per step), page on the right -->
+        <Grid ColumnDefinitions="180,*">
+          <Border Grid.Column="0" Background="#0B2350" ClipToBounds="True">
+            <Image Name="SideImage" Stretch="UniformToFill" />
+          </Border>
+
+          <Panel Grid.Column="1">
+            <!-- exterior pages (welcome, finish): text on white -->
+            <DockPanel Name="ExteriorLayout" Background="#FFFFFF">
+              <TextBlock Name="ExteriorTitle" DockPanel.Dock="Top" FontWeight="Bold"
+                         TextWrapping="Wrap" Margin="22,26,18,14" />
+              <ContentControl Name="ExteriorHost" Margin="22,0,18,6" />
+            </DockPanel>
+
+            <!-- interior pages: white header band with title, description and logo, body on #F2F2F2 -->
+            <DockPanel Name="InteriorLayout" IsVisible="False">
+              <StackPanel DockPanel.Dock="Top">
+                <Border Background="#FFFFFF" Height="62">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Grid.Column="0" Margin="10,7,6,0" Spacing="3">
+                      <TextBlock Name="HeaderTitle" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Name="HeaderSubtitle" Margin="8,0,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Border Grid.Column="1" Width="58" Height="58" Margin="0,0,2,0" ClipToBounds="True"
+                            VerticalAlignment="Center">
+                      <Image Name="HeaderLogo" Stretch="UniformToFill" />
+                    </Border>
+                  </Grid>
+                </Border>
+                <Border Height="1" Background="#BDBDBD" />
+                <Border Height="1" Background="#FBFBFB" />
+              </StackPanel>
+              <ContentControl Name="InteriorHost" Margin="12,10,12,6" />
+            </DockPanel>
+          </Panel>
+        </Grid>
+      </DockPanel>
+    </classic:ClassicBorderDecorator>
+
+    <!-- While copying the wizard is hidden and this status box sits in the bottom right corner (like the original
+         The Sims setup): file being copied, percentage bar (text inverts over the navy fill), Cancel. -->
+    <classic:ClassicBorderDecorator Name="CopyBox" IsVisible="False" BorderStyle="Raised" BorderThickness="2"
+                                    Background="#F2F2F2" Width="320" Height="96" Margin="0,0,12,12"
+                                    HorizontalAlignment="Right" VerticalAlignment="Bottom">
+      <StackPanel Margin="10,9,10,0">
+        <TextBlock Name="CopyFile" TextTrimming="PathSegmentEllipsis" Height="16" />
+        <classic:ClassicBorderDecorator BorderStyle="Sunken" BorderThickness="2" Background="White" Height="20"
+                                        Margin="0,3,0,0">
+          <Panel Name="CopyBar">
+            <TextBlock Name="CopyPercentDark" Text="0%" Foreground="Black"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Border Name="CopyFill" Background="#000080" HorizontalAlignment="Left" Width="0" ClipToBounds="True">
+              <TextBlock Name="CopyPercentLight" Text="0%" Foreground="White"
+                         HorizontalAlignment="Left" VerticalAlignment="Center" TextAlignment="Center" />
+            </Border>
+          </Panel>
+        </classic:ClassicBorderDecorator>
+        <Button Name="CopyCancel" Content="Cancel" Width="92" Height="26" Margin="0,9,0,0"
+                HorizontalAlignment="Center" IsEnabled="False" />
+      </StackPanel>
+    </classic:ClassicBorderDecorator>
+  </Panel>
+</Window>

@@ -18,7 +18,13 @@ public static class GameEdition
 
     public static bool IsValid(string? edition) => edition is not null && All.Contains(edition);
 
-    public static string Detect(string dir)
+    public static string Detect(string dir) => DetectFromFiles(dir) ?? CompleteCollection;
+
+    /// <summary>
+    /// Steam or EA app when the folder has clear signs of it (Steam / EA app files or install path), otherwise null.
+    /// The Complete Collection has no such markers, so it is only ever the fallback.
+    /// </summary>
+    public static string? DetectFromFiles(string dir)
     {
         try
         {
@@ -37,6 +43,6 @@ public static class GameEdition
         catch (Exception)
         {
         }
-        return CompleteCollection;
+        return null;
     }
 }

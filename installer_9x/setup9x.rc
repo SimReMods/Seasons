@@ -1,0 +1,65 @@
+#include <windows.h>
+#include "resource.h"
+
+IDI_SETUP ICON "..\\installer_assets\\setup.ico"
+
+IDW_STARTUP WAVE "..\\installer_assets\\startup.wav"
+IDW_CLICK   WAVE "..\\installer_assets\\click.wav"
+
+#include "art\\art.rc"
+
+/* InstallShield-style wizard. Dialog units; MS Sans Serif 8 is 1.5 x 1.625 px per unit at 96 dpi. */
+IDD_WIZARD DIALOG 0, 0, 356, 236
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "The Sims: Seasons Setup"
+FONT 8, "MS Sans Serif"
+BEGIN
+    /* every page: picture column 0..120 (painted); exterior pages (welcome, finish): text on white */
+    LTEXT           "", IDC_EXT_TITLE, 132, 16, 214, 20
+    LTEXT           "", IDC_EXT_TEXT, 132, 42, 214, 112
+    AUTOCHECKBOX    "&Launch The Sims now", IDC_LAUNCH, 132, 160, 200, 10
+
+    /* interior pages, right of the picture (128..348): white header 0..38 with title, description and logo */
+    LTEXT           "", IDC_HDR_TITLE, 128, 7, 184, 9, SS_NOPREFIX
+    LTEXT           "", IDC_HDR_SUB, 134, 18, 178, 18, SS_NOPREFIX
+    CONTROL         "", IDC_HDR_LINE, "Static", SS_ETCHEDHORZ, 120, 38, 236, 2
+    LTEXT           "", IDC_BODY, 128, 46, 220, 78, SS_NOPREFIX
+    LTEXT           "", IDC_BODY2, 128, 46, 220, 96, SS_NOPREFIX
+    LTEXT           "", IDC_WARN, 128, 144, 220, 58, SS_NOPREFIX
+    GROUPBOX        "Destination Folder", IDC_GROUP, 128, 128, 220, 70
+    LTEXT           "", IDC_DIR, 134, 141, 208, 9, SS_PATHELLIPSIS | SS_NOPREFIX
+    LTEXT           "", IDC_DIR_INFO, 134, 153, 208, 18, SS_NOPREFIX
+    PUSHBUTTON      "B&rowse...", IDC_BROWSE, 292, 178, 50, 14
+    RADIOBUTTON     "", IDC_OPT_UPDATE, 134, 96, 210, 10, WS_TABSTOP
+    LTEXT           "", IDC_OPT_UPDATE_DESC, 146, 107, 200, 18, SS_NOPREFIX
+    RADIOBUTTON     "&Remove", IDC_OPT_REMOVE, 134, 132, 210, 10, WS_TABSTOP
+    LTEXT           "", IDC_OPT_REMOVE_DESC, 146, 143, 200, 18, SS_NOPREFIX
+
+    /* bottom: separator (with brand label on interior pages) and buttons */
+    LTEXT           "SimReMods", IDC_BRAND, 3, 201, 40, 8
+    CONTROL         "", IDC_LINE_SHORT, "Static", SS_ETCHEDHORZ, 44, 205, 312, 2
+    CONTROL         "", IDC_LINE_FULL, "Static", SS_ETCHEDHORZ, 0, 205, 356, 2
+    PUSHBUTTON      "< &Back", IDC_BACK, 190, 215, 50, 14
+    DEFPUSHBUTTON   "&Next >", IDOK, 240, 215, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 298, 215, 50, 14
+END
+
+/* copying: small status box in the bottom right corner of the backdrop (the wizard is hidden meanwhile) */
+IDD_COPY DIALOG 0, 0, 212, 58
+STYLE DS_MODALFRAME | WS_POPUP
+FONT 8, "MS Sans Serif"
+BEGIN
+    LTEXT           "", IDC_COPY_FILE, 7, 7, 198, 9, SS_PATHELLIPSIS | SS_NOPREFIX
+    CONTROL         "", IDC_COPY_BAR, "Static", SS_OWNERDRAW, 7, 19, 198, 12
+    PUSHBUTTON      "Cancel", IDCANCEL, 81, 37, 50, 14, WS_DISABLED
+END
+
+/* About (Maxis logo): picture + OK, sized at runtime */
+IDD_ABOUT DIALOG 0, 0, 200, 200
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "The Sims: Seasons"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL         "", IDC_ABOUT_PIC, "Static", SS_BITMAP, 0, 0, 10, 10
+    DEFPUSHBUTTON   "OK", IDOK, 75, 180, 50, 14
+END

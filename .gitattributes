@@ -24,3 +24,6 @@ install_files/**/*.md   !filter !diff !merge
 install_files/**/*.bat  !filter !diff !merge
 install_files/**/*.cmd  !filter !diff !merge
 install_files/**/*.log  !filter !diff !merge
+
+# installer art shared by both setups (images, sounds, icon): all binary, so all LFS
+installer_assets/** filter=lfs diff=lfs merge=lfs -text

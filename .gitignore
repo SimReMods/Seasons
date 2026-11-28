@@ -10,3 +10,10 @@ __pycache__/
 
 # built in CI by tools/FarPack from install_files/ExpansionPack8/far/
 install_files/ExpansionPack8/ExpansionPack8.far
+
+# Windows 9x setup build output
+installer_9x/*.exe
+installer_9x/*.EXE
+installer_9x/*.obj
+installer_9x/*.res
+installer_9x/art/

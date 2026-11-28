@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
 using SeasonsInstaller.Services;
 
 namespace SeasonsInstaller;
@@ -39,7 +38,7 @@ public partial class MainWindow : Window
         using var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(size);
         bitmap.Render((Visual)Content!);
         using var file = File.Create(path);
-        bitmap.Save(file, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        bitmap.Save(file);
     }
 
     private void RefreshState()
@@ -100,138 +99,24 @@ public partial class MainWindow : Window
             return;
         }
 
-        InstallAction action;
-        string edition;
-        string? editionOverride = null;
-        var pickFolder = true;
-        while (true)
+        _busy = true;
+        var setup = new SetupWindow(_payload, _simsDir);
+        var closed = new TaskCompletionSource();
+        setup.Closed += (_, _) => closed.TrySetResult();
+        Hide();
+        setup.Show();
+        await closed.Task;
+        _busy = false;
+
+        if (setup.LaunchedGame)
         {
-            if (pickFolder)
-            {
-                if (!await ChooseGameFolderAsync()) return;
-                editionOverride = null;
-                pickFolder = false;
-            }
-            InstallState? state;
-            try { state = ModInstaller.ReadState(_simsDir!); }
-            catch (Exception ex)
-            {
-                await AlertAsync("Installation record damaged", $"{ModInstaller.StateDir(_simsDir!)}\\state.json could not be read:\n{ex.Message}");
-                return;
-            }
-            action = ModInstaller.GetAction(state, _payload.Version);
-            edition = editionOverride ?? (GameEdition.IsValid(state?.Edition) ? state!.Edition! : GameEdition.Detect(_simsDir!));
-            var verb = ActionLabel(action);
-            var what = state is null
-                ? $"Install {ProductName} {_payload.Version} into:"
-                : action switch
-                {
-                    InstallAction.Upgrade => $"Version {state.Version} is installed. Upgrade to {_payload.Version}? Folder:",
-                    InstallAction.Downgrade => $"A NEWER version ({state.Version}) is installed. Replace it with {_payload.Version}? Folder:",
-                    _ => $"Version {state.Version} is already installed. Reinstall it (repairs changed or missing files)? Folder:",
-                };
-            var text = $"{what}\n{_simsDir}";
-            if (_payload.HasVariants)
-            {
-                var mods = _payload.ModsFor(edition);
-                text += $"\n\nGame version: {GameEdition.DisplayName(edition)}" +
-                        (mods.Count > 0 ? $"\nMods: {string.Join(", ", mods.Select(m => Path.GetFileNameWithoutExtension(m)))}" : "\nNo mods are available for this game version.");
-            }
-
-            var buttons = new List<string> { verb };
-            if (state is not null) buttons.Add("Uninstall");
-            buttons.Add("Change folder");
-            if (_payload.HasVariants) buttons.Add("Game version...");
-            buttons.Add("Cancel");
-            var choice = buttons[await ShowDialogAsync(state is null ? "Install" : verb, text, buttons.ToArray())];
-
-            if (choice == verb) break;
-            if (choice == "Uninstall") { OnUninstall(sender, e); return; }
-            if (choice == "Change folder")
-            {
-                pickFolder = true;
-                continue;
-            }
-            if (choice == "Game version...")
-            {
-                var names = GameEdition.All.Select(GameEdition.DisplayName).Append("Cancel").ToArray();
-                var picked = await ShowDialogAsync("Game version",
-                    "Which version of The Sims is installed in this folder? Seasons needs the matching mod file.", names);
-                if (picked < GameEdition.All.Length) editionOverride = GameEdition.All[picked];
-                continue;
-            }
+            Close();
             return;
         }
-        var target = _simsDir!;
-
-        if (!SimsLocator.LooksLikeSimsFolder(target) &&
-            !await ConfirmAsync("Is this the right folder?",
-                $"\"{target}\" does not look like a Sims folder (expected Sims.exe and GameData).\n\nInstall here anyway?"))
-            return;
-
-        if (!Directory.Exists(Path.Combine(target, "ExpansionPack7")) &&
-            !await ConfirmAsync("Expansion packs missing?",
-                "The Sims: Makin' Magic (ExpansionPack7) was not found in this folder. " +
-                "Seasons is meant to be installed on top of the complete game with all expansion packs.\n\nContinue anyway?"))
-            return;
-
-        if (VersionUtil.IsPreRelease(_payload.Version) &&
-            await ShowDialogAsync("Beta version",
-                $"This is beta version ({_payload.Version}). There might be bugs.\n\n" +
-                "Your saved games will be backed up first, so you can go back to them.", "Continue", "Cancel") != 0)
-            return;
-
-        if (SimsLocator.IsGameRunning())
-        {
-            await AlertAsync("The Sims is running", "Please close The Sims before continuing.");
-            return;
-        }
-
-        var needed = ModInstaller.BytesNeeded(_payload, SafeReadState(target), edition) + 32L * 1024 * 1024;
-        try
-        {
-            var root = Path.GetPathRoot(Path.GetFullPath(target));
-            if (root is not null)
-            {
-                var free = new DriveInfo(root).AvailableFreeSpace;
-                if (free < needed)
-                {
-                    await AlertAsync("Not enough disk space",
-                        $"Installing needs about {needed / (1024 * 1024)} MB free; only {free / (1024 * 1024)} MB is available.");
-                    return;
-                }
-            }
-        }
-        catch (Exception) {  }
-
-        var payload = _payload;
-        var backup = await BackupSavesAsync(target, ActionLabel(action).ToLowerInvariant() + " " + payload.Version);
-        if (!backup.Proceed) return;
-        await RunBusyAsync(p => ModInstaller.Apply(payload, target, edition, p, CancellationToken.None),
-            action switch { InstallAction.Upgrade => "Upgrade complete", InstallAction.Reinstall => "Reinstall complete", _ => "Installation complete" },
-            $"{ProductName} {payload.Version} is installed.\n\n" + backup.Summary +
-            "Replaced Maxis files were backed up to:\n" + ModInstaller.StateDir(target) +
-            "\n\nRun setup again and choose Uninstall to restore them.",
-            "Installation failed");
-    }
-
-    private async void OnUninstall(object? sender, RoutedEventArgs e)
-    {
-        if (_busy || _simsDir is null) return;
-        var target = _simsDir;
-        if (SimsLocator.IsGameRunning())
-        {
-            await AlertAsync("The Sims is running", "Please close The Sims before continuing.");
-            return;
-        }
-        if (!await ConfirmAsync("Uninstall?",
-                $"Remove {ProductName} from\n{target}\n\nOriginal Maxis files that were replaced will be restored."))
-            return;
-
-        var backup = await BackupSavesAsync(target, "uninstall");
-        if (!backup.Proceed) return;
-        await RunBusyAsync(p => ModInstaller.Uninstall(target, p, CancellationToken.None),
-            "Uninstall complete", ProductName + " has been removed.\n\n" + backup.Summary.TrimEnd(), "Uninstall failed");
+        _simsDir = setup.SelectedDir ?? _simsDir;
+        Show();
+        Activate();
+        RefreshState();
     }
 
     private async void OnPlay(object? sender, RoutedEventArgs e)
@@ -273,138 +158,13 @@ public partial class MainWindow : Window
 
     private void OnExit(object? sender, RoutedEventArgs e) => Close();
 
-    private static string ActionLabel(InstallAction action) => action switch
-    {
-        InstallAction.Upgrade => "Upgrade",
-        InstallAction.Reinstall => "Reinstall",
-        InstallAction.Downgrade => "Downgrade",
-        _ => "Install",
-    };
+    private static string ActionLabel(InstallAction action) => SetupWindow.ActionLabel(action);
 
     private static InstallState? SafeReadState(string dir)
     {
         try { return ModInstaller.ReadState(dir); }
         catch (Exception) { return null; }
     }
-
-    private async Task<bool> ChooseGameFolderAsync()
-    {
-        var installs = await Task.Run(() => SimsLocator.AllInstalls().ToList());
-        if (_simsDir is not null && !installs.Contains(_simsDir, StringComparer.OrdinalIgnoreCase) && Directory.Exists(_simsDir))
-            installs.Insert(0, _simsDir);
-
-        var choices = installs.Select(dir =>
-        {
-            var title = GameEdition.DisplayName(GameEdition.Detect(dir));
-            var state = SafeReadState(dir);
-            if (state is not null) title += $"  -  Seasons {state.Version} installed";
-            return (title, dir);
-        }).ToList();
-
-        var text = installs.Count == 0
-            ? "Setup could not find The Sims automatically.\nClick Browse to choose your game folder (the one containing Sims.exe)."
-            : "Where should Seasons be installed? Choose a copy of The Sims, or Browse for another folder.";
-
-        var (choice, button) = await ShowChoiceAsync("Choose The Sims", text, choices, _simsDir, "Browse...", "Cancel");
-        if (choice >= 0)
-        {
-            _simsDir = installs[choice];
-            RefreshState();
-            return true;
-        }
-        return button == 0 && await PickFolderAsync();
-    }
-
-    private async Task<bool> PickFolderAsync()
-    {
-        IStorageFolder? start = null;
-        if (_simsDir is not null)
-            start = await StorageProvider.TryGetFolderFromPathAsync(_simsDir);
-
-        var result = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = "Choose your The Sims folder (contains Sims.exe)",
-            AllowMultiple = false,
-            SuggestedStartLocation = start,
-        });
-        var path = result.Count > 0 ? result[0].TryGetLocalPath() : null;
-        if (path is null) return false;
-
-        _simsDir = path;
-        RefreshState();
-        return true;
-    }
-
-    private async Task<(bool Proceed, string Summary)> BackupSavesAsync(string game, string reason)
-    {
-        _busy = true;
-        RefreshState();
-        BusyTitle.Text = "Backing up saved games...";
-        StatusText.Text = "";
-        Progress.Value = 0;
-        BusyOverlay.IsVisible = true;
-        var progress = new Progress<InstallProgress>(p =>
-        {
-            Progress.Value = p.Fraction;
-            StatusText.Text = p.Message;
-        });
-        try
-        {
-            var dir = await Task.Run(() => SaveBackup.Run(game, reason, progress, CancellationToken.None));
-            return (true, dir is null
-                ? "No saved games were found to back up.\n\n"
-                : "Your saved games were backed up to:\n" + dir + "\n\n");
-        }
-        catch (Exception ex)
-        {
-            BusyOverlay.IsVisible = false;
-            var go = await ConfirmAsync("Backup failed",
-                "Your saved games could not be backed up:\n" + ex.Message + "\n\nContinue WITHOUT a backup?");
-            return (go, "Saved games were NOT backed up.\n\n");
-        }
-        finally
-        {
-            BusyOverlay.IsVisible = false;
-            _busy = false;
-            RefreshState();
-        }
-    }
-
-    private async Task RunBusyAsync(Func<IProgress<InstallProgress>, object?> work,
-        string doneTitle, string doneText, string failTitle)
-    {
-        _busy = true;
-        RefreshState();
-        BusyTitle.Text = doneTitle.StartsWith("Uninstall") ? "Uninstalling..." : "Installing...";
-        StatusText.Text = "";
-        BusyOverlay.IsVisible = true;
-        Progress.Value = 0;
-        var progress = new Progress<InstallProgress>(p =>
-        {
-            Progress.Value = p.Fraction;
-            StatusText.Text = p.Message;
-        });
-
-        Exception? failure = null;
-        try { await Task.Run(() => work(progress)); }
-        catch (Exception ex) { failure = ex; }
-
-        _busy = false;
-        BusyOverlay.IsVisible = false;
-        RefreshState();
-
-        if (failure is null)
-            await AlertAsync(doneTitle, doneText);
-        else if (failure is UnauthorizedAccessException)
-            await AlertAsync(failTitle, failure.Message + "\n\nTry running setup as administrator.");
-        else
-            await AlertAsync(failTitle, failure.Message +
-                (failure is IOException ? "\n\nIf The Sims or another program is using these files, close it and try again." : "") +
-                "\n\nNothing was changed: every file was put back as it was.");
-    }
-
-    private Task RunBusyAsync(Action<IProgress<InstallProgress>> work, string doneTitle, string doneText, string failTitle) =>
-        RunBusyAsync(p => { work(p); return null; }, doneTitle, doneText, failTitle);
 
     private Task AlertAsync(string title, string text) => ShowDialogAsync(title, text, "OK");
 
