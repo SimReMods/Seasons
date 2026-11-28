@@ -137,8 +137,8 @@ e6c51ab250576d7b685b4cf4be96e397  ExpansionPack8/CandyBowl.iff
 2355616028db8455eeef820dea4c36d4  ExpansionPack8/CarvedPumpkin.iff
 a7bbfbf6b6554dc5d6849534bd5bbc3c  ExpansionPack8/CiderPress.iff
 33cf979da950c848db77800848bf064e  ExpansionPack8/CoatRack.iff
-561010c3036bbc36aa13f1894a419242  ExpansionPack8/CommunityMovieProjector.iff
-ec75d7016bf585bc1591a71e7b8acf48  ExpansionPack8/CommunityMovieScreen.iff
+fb6b7f15d6a736d0c95492642b827bd5  ExpansionPack8/CommunityMovieProjector.iff
+d022b350d0b0a9fabb3e524c5687d687  ExpansionPack8/CommunityMovieScreen.iff
 be0d2269108af5a253ca944b014b07be  ExpansionPack8/CompostBin.iff
 c7af1f37b26d3c65aee21374eb970c2e  ExpansionPack8/CountryAlmondDishwasher.iff
 11ef9e6e63a0aac9d659b4b49e26a375  ExpansionPack8/CountryAlmondFridge.iff
@@ -173,7 +173,7 @@ ec8afaf9e3e45dd3574f477817b38cfb  ExpansionPack8/CountrySpoolBed.iff
 8ebf8df71166315fcba3afb53f7e1bbe  ExpansionPack8/CountryTrashMasher.iff
 b580f7b69acc982766af57f8cbb3544c  ExpansionPack8/CountryTulipBarrel.iff
 f89129ef32c1e94b759f0d117892bd89  ExpansionPack8/CountryWallPhone.iff
-9ea43c6c13655321c814b7e64354cd54  ExpansionPack8/FallenLeaves.iff
+21f0cd2b6f17d7538372fe32b9d860af  ExpansionPack8/FallenLeaves.iff
 e7d71e65dd38e8bcbc00397cb716961d  ExpansionPack8/FireworksCrate.iff
 1f629cb05cf6cefe0d66afea9730bd2a  ExpansionPack8/FramedJigsawPuzzle.iff
 27cb607df8a2ef1c69da12e8032a47f4  ExpansionPack8/GiftPile.iff
@@ -200,15 +200,15 @@ b6179fae4b1e0d3c473d152901fcb00d  ExpansionPack8/GingerNutcracker.iff
 d6abb56ceefe7b117d4bcc59659452aa  ExpansionPack8/GingerPeppermintLamp.iff
 d45488cdde290df33a2022677870651e  ExpansionPack8/GingerPeppermintRug.iff
 3053c04d9e03c89a93d0b8cbcf943f98  ExpansionPack8/GingerSantaClaus.iff
-baa4fb296450255d60ccac929a2a433d  ExpansionPack8/GingerSantaThrone.iff
+c8d9b968217104fbb736b8cee9580b38  ExpansionPack8/GingerSantaThrone.iff
 fba078d26904506cdfc92625c60642ae  ExpansionPack8/GingerSnowGlobe.iff
 2c464459c4ca98af5ada7397f7fcb0bb  ExpansionPack8/GingerSnowmanToilet.iff
 1208328e5345c6c37ed8254011cc2fe8  ExpansionPack8/GingerVillageCottage.iff
 a1ad49359d2b81c224468960633eafbb  ExpansionPack8/GingerWinterMarketDecorVendor.iff
 a5aa7b90db8400a8466e8abb0d6d9d2e  ExpansionPack8/GingerWinterMarketHotDogVendor.iff
 bc1bee49b903d5468bea6f89cbe9ea35  ExpansionPack8/GingerWinterMarketPerformers.iff
-4b93b7264ecd4b89d7dcd606227f89f0  ExpansionPack8/GingerWinterMarketStage.iff
-ffbbcdc0b24a03d21c443331660aac2c  ExpansionPack8/GingerWinterMarketStand.iff
+550374310cbe822abf4a170bf9d9dd28  ExpansionPack8/GingerWinterMarketStage.iff
+8a2c19ce85b041105c624a476b66f0f6  ExpansionPack8/GingerWinterMarketStand.iff
 0174e02ffc9fcbf95d6619847cbfdc94  ExpansionPack8/GingerWinterMarketVendor.iff
 d27b049f205d32621c74dd7695ae7280  ExpansionPack8/GrillMasterBBQ.iff
 e05c72cd385b81d12dc75dd3d1621922  ExpansionPack8/HalloweenCostumeTrunk.iff
@@ -236,6 +236,7 @@ fb82f865e69f9c4e88f5ec4aa3dc7a8e  ExpansionPack8/HauntPaperSkeleton.iff
 8f35fb4426bac5b063734cfb7a864d37  ExpansionPack8/HauntPumpkinJudge.iff
 25434e956f8b8ef03c3939beeaa4b468  ExpansionPack8/HauntSeanceTable.iff
 1f46a9e3575a69c7ec309cb0c0f31244  ExpansionPack8/HauntSpookyCassette.iff
+1600a8258ef097e420a938e26d4b4051  ExpansionPack8/HelpSystemSeasons.iff
 b9f88c0c162705db157916ed464b1a4b  ExpansionPack8/HotCocoaMaker.iff
 63a83d9f988143bc19058199a5ba9564  ExpansionPack8/IceCreamMaker.iff
 0e11acb631aa4fe412c1082ffaaef586  ExpansionPack8/IceRink.iff
@@ -282,7 +283,7 @@ ecf914705bc6fc9dba321522a70227f6  ExpansionPack8/PatioResinChair.iff
 d1e4e1c3ad0089de783adf1c3a1e56ae  ExpansionPack8/PatioTeakBench.iff
 58fb715f8a0a1533b70888304a4dcd81  ExpansionPack8/PatioUmbrellaTable.iff
 87853917182e0b834ad970be53edf5e9  ExpansionPack8/PottedPlant.iff
-41ad4bcf273b221b718d35e3728d3fdb  ExpansionPack8/PottingBench.iff
+023bf42369a65934ae1553571a7c0ff3  ExpansionPack8/PottingBench.iff
 c2bcfedc8666fc02e2e29f766ca68861  ExpansionPack8/PumpkinCarvingTable.iff
 416f5e7af2dee62de068659ef92e0bc7  ExpansionPack8/RainBarrel.iff
 634887d92438db70e9d8059b08527897  ExpansionPack8/SandSculpturePit.iff
@@ -325,7 +326,7 @@ bd94e88372ac91657fbbbfdf33caf887  ExpansionPack8/SeasonsCarIceCream.iff
 84fb558f6cd16a4f7d8f63adc047cd24  ExpansionPack8/SeasonsDestination.iff
 6b1e5feab16fd5dc55fd85886f8d276a  ExpansionPack8/SeasonsGift.iff
 c715776377db1a89a5fd555821c3d646  ExpansionPack8/SnowAngelImprint.iff
-c3e03a8a96065a723aadb585d7ee0702  ExpansionPack8/SnowDrift.iff
+815bed0dc9cbbe3bbc2eebf16b1fc762  ExpansionPack8/SnowDrift.iff
 2727230d36b53a816a90461c716cbb57  ExpansionPack8/SnowPile.iff
 a4d014ee8857747166ea8875c18eae06  ExpansionPack8/SnowService.iff
 e9a64cb20ac0a2bbf6f5c8f38a3b46d7  ExpansionPack8/SnowShovelerFemale.iff
@@ -346,7 +347,7 @@ f165e49d1ebfdf8f4578e8274c722e05  ExpansionPack8/SunroomWickerArmchair.iff
 8de75772092cc825b972eb15f7750d9a  ExpansionPack8/SunroomWickerLoveseat.iff
 97b66c9fee4ddfc6448ddcd80a7c193a  ExpansionPack8/SunroomWickerPetBasket.iff
 5ff1f12143ffd7fb41ce41188b2e3e1b  ExpansionPack8/SunroomWickerTable.iff
-8db972242040ed4a5741425f9621a165  ExpansionPack8/Thermostat.iff
+a6ce801369ba917e17ce0ec5969fdf58  ExpansionPack8/Thermostat.iff
 6086a2f981a627b21e28fdb871c3228e  ExpansionPack8/ToiletPaperMess.iff
 c86277f989193fe1d2a4b5b6a5065027  ExpansionPack8/UmbrellaShopStand.iff
 0a38e818f8c9da00f931db417b20d16c  ExpansionPack8/UmbrellaStand.iff
@@ -392,6 +393,9 @@ db216943f1710b304dd7391ccee5296e  ExpansionPack8/a2o-seasons-pool-sitin-getout.c
 6d5021e3f64c343271810e3877d58133  ExpansionPack8/a2o-seasons-pool-sitin.cmx.bcf
 98459b0f70a8d80a7a6c32b28313daf5  ExpansionPack8/a2o-seasons-pool-soak.cmx.bcf
 ba474a6aeeb3d226e254c9dd38ae4dc2  ExpansionPack8/a2o-seasons-pool-soak2.cmx.bcf
+be61fbe1c862d65fa7ab3ccac56bafc4  ExpansionPack8/a2o-seasons-rake-loop.cmx.bcf
+51a0f1b380b946621b3fde4481261cd6  ExpansionPack8/a2o-seasons-rake-start.cmx.bcf
+db30afc6cf7ca66c60708bbfe1517cd7  ExpansionPack8/a2o-seasons-rake-stop.cmx.bcf
 202b9e314158b4de0f7ed827c33e10e7  ExpansionPack8/a2o-seasons-rockchair-loop.cmx.bcf
 a3b663f3ab258ff461bb4482d06b2a8d  ExpansionPack8/a2o-seasons-rockchair-loop2.cmx.bcf
 bf6cb3aed74c77ff7cdb49ceb524602c  ExpansionPack8/a2o-seasons-rockchair-start.cmx.bcf
@@ -453,6 +457,8 @@ bef040322c0d30ce01680cde9491246c  ExpansionPack8/accessory-seasons-fries.cmx
 132de85353100a6abc38cc28df3a40d6  ExpansionPack8/accessory-seasons-gamepad.cmx
 5c0a216554e7da36de166ae9bc7a93c2  ExpansionPack8/accessory-seasons-lemonade-lhand.cmx
 2325b7d779f6b0e89aaf2c8d4e6c5f4b  ExpansionPack8/accessory-seasons-lemonade.cmx
+bbf72239eb07d4d6987a0df7db61176d  ExpansionPack8/accessory-seasons-rake-child.cmx
+7dffe46eed662de771df68736a632bea  ExpansionPack8/accessory-seasons-rake.cmx
 758e0c870cf4809e6abef34e2f57fbae  ExpansionPack8/accessory-seasons-rollerskates-child.cmx
 905107e1b6df7cee0ee6f5804bf4ba59  ExpansionPack8/accessory-seasons-rollerskates.cmx
 953c9c8238e83fd142622887b7150868  ExpansionPack8/accessory-seasons-skates-child.cmx
@@ -500,6 +506,9 @@ d8ac67c2a3cee9374f0ae9dc135291a4  ExpansionPack8/c2o-seasons-kite-stop.cmx.bcf
 013da5cae4514436b7c38992936831f2  ExpansionPack8/c2o-seasons-pool-getout.cmx.bcf
 540326fd53d1ea24598f91aa035c7224  ExpansionPack8/c2o-seasons-pool-splash.cmx.bcf
 ee1f05ba3cbf50c2a4fb34705f551261  ExpansionPack8/c2o-seasons-pool-splash2.cmx.bcf
+b18f35818cf2393231a88a96725135b7  ExpansionPack8/c2o-seasons-rake-loop.cmx.bcf
+8724989e3f8297cf44d0ddcba2052d4e  ExpansionPack8/c2o-seasons-rake-start.cmx.bcf
+e2a386e9c8094cf8af451213bfd9555e  ExpansionPack8/c2o-seasons-rake-stop.cmx.bcf
 25370d27812f70d135c633501b3d28fe  ExpansionPack8/c2o-seasons-rockchair-loop.cmx.bcf
 f113ec2b7fa2373d275c5af92796cf80  ExpansionPack8/c2o-seasons-rockchair-loop2.cmx.bcf
 907ef41622a66be344a506c35b0fa4da  ExpansionPack8/c2o-seasons-rockchair-start.cmx.bcf
@@ -1011,6 +1020,7 @@ f94a43e0a26d06f36278522bbe1c1826  ExpansionPack8/seasons-rain4-ucchdlgt_6.bmp
 384f76f7dbd214817d3154b88e65209a  ExpansionPack8/seasons-rain4-ucchdmed_4.bmp
 d991a1c95855ace29fb5932efa84bf1c  ExpansionPack8/seasons-rain4-ucchdmed_5.bmp
 3ba67cf1715e5e1ae5ae189b0e129b46  ExpansionPack8/seasons-rain4-ucchdmed_6.bmp
+bd8b634449cc1a9f1b30676026647b36  ExpansionPack8/seasons-rake.bmp
 8810f1826861d3a1d859c44656fb6efe  ExpansionPack8/seasons-rollerskates.bmp
 253091a58cd9f21b84a2bc334f631948  ExpansionPack8/seasons-skates.bmp
 85c8b957851aca0f46a7610951d1fb36  ExpansionPack8/seasons-umbrella-black.bmp
@@ -1064,6 +1074,9 @@ f03518523b129adccff78a307fc4099f  ExpansionPack8/xskill-a2o-seasons-pool-sitin-g
 f1b47a89080e6271f4697e0eff44126a  ExpansionPack8/xskill-a2o-seasons-pool-sitin.cfp
 084ea78c59b624736ef3068b63a7a700  ExpansionPack8/xskill-a2o-seasons-pool-soak.cfp
 f5f7878631bed0878b58fb62d99060b5  ExpansionPack8/xskill-a2o-seasons-pool-soak2.cfp
+7801747a8baf7a9000a08246e7c71f3f  ExpansionPack8/xskill-a2o-seasons-rake-loop.cfp
+53a530780abfcd51bd4c92648e90c7d3  ExpansionPack8/xskill-a2o-seasons-rake-start.cfp
+b42decbab627ac9d68df021b899cafff  ExpansionPack8/xskill-a2o-seasons-rake-stop.cfp
 3b9abff3934d17da5fb38ded59432ec9  ExpansionPack8/xskill-a2o-seasons-rockchair-loop.cfp
 93638bf690cec936d993381235a08e1c  ExpansionPack8/xskill-a2o-seasons-rockchair-loop2.cfp
 5a30a05d4dd1819b2cf8dc215e70edfb  ExpansionPack8/xskill-a2o-seasons-rockchair-start.cfp
@@ -1131,6 +1144,9 @@ e934fa73fad89053267b77655233c5bb  ExpansionPack8/xskill-c2o-seasons-kite-stop.cf
 bec158ae20b8f5af1a208908a59a0e5d  ExpansionPack8/xskill-c2o-seasons-pool-getout.cfp
 3e9ce1086da5597b5feede28354a5d21  ExpansionPack8/xskill-c2o-seasons-pool-splash.cfp
 46c620b1063f761701af2977eca82300  ExpansionPack8/xskill-c2o-seasons-pool-splash2.cfp
+e90832501740be4f27de0eea7df44836  ExpansionPack8/xskill-c2o-seasons-rake-loop.cfp
+cb3cd426dbcd557345bcb43a65360e1b  ExpansionPack8/xskill-c2o-seasons-rake-start.cfp
+2a8699bcd0e5d5c9c1ffec7b41e2975c  ExpansionPack8/xskill-c2o-seasons-rake-stop.cfp
 cd3a79efa00f5b852f349c7015418179  ExpansionPack8/xskill-c2o-seasons-rockchair-loop.cfp
 96b9357006c3e27bfb89c9349092c800  ExpansionPack8/xskill-c2o-seasons-rockchair-loop2.cfp
 213af3cec5d2cc2e44597b2618ebcf8e  ExpansionPack8/xskill-c2o-seasons-rockchair-start.cfp
@@ -1264,6 +1280,8 @@ fed20c56208be716cb33214562754969  ExpansionPack8/xskin-suit-seasons-carousel-hor
 a32c1c6bd48780c259daa057dddc2353  ExpansionPack8/xskin-suit-seasons-gamepad-child-R_HAND-PAD.skn
 38fa136d624f6a6e040a2285485be7e4  ExpansionPack8/xskin-suit-seasons-lemonade-R_HAND-GLASS.skn
 04c34bab6fe0907baa463212c4323953  ExpansionPack8/xskin-suit-seasons-lemonade-lhand-L_HAND-GLASS.skn
+637fa6cb176ad13d3f329d152445afd0  ExpansionPack8/xskin-suit-seasons-rake-L_HAND-RAKE.skn
+e64ec2a51b5826c3b8d762287d7e82db  ExpansionPack8/xskin-suit-seasons-rake-child-R_HAND-RAKE.skn
 3dd56e19a0390d8ab4260af44f0e1e30  ExpansionPack8/xskin-suit-seasons-rollerskates-L_FOOT-ROLLER.skn
 2a20fa618171da0c0e7634e97a502440  ExpansionPack8/xskin-suit-seasons-rollerskates-R_FOOT-ROLLER.skn
 0a66ec1a7b9bdc45d29d3d9a45437cae  ExpansionPack8/xskin-suit-seasons-rollerskates-child-L_FOOT-ROLLER.skn
