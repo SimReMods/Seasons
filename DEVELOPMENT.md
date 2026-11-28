@@ -6,15 +6,21 @@ installer_src/     Avalonia 12 / .NET 10 Native AOT installer (autorun-style men
   Assets/          background, buttons, Maxis tiles, sounds, icon, about picture
   docs/INSTALL.txt readme shown by "More Information" (shipped inside the package)
   tools/           make_payload.py, append_payload.py, test_installer.py, extract_buttons.py
+tools/FarPack/     .NET console tool that packs install_files/ExpansionPack8/far/ into ExpansionPack8.far (+ verify_far.py)
 VERSION            base version for development builds
 ```
 
-`*.far` is stored with **Git LFS** (ExpansionPack8.far is over GitHub's 100 MB file limit).
-Run `git lfs install` once on a new machine before cloning.
+The game files in `install_files/` are stored with **Git LFS**. Run `git lfs install` once on a new machine before cloning.
+
+`ExpansionPack8/ExpansionPack8.far` is **not committed** (it is git-ignored): `install_files/ExpansionPack8/far/` holds
+its members as separate .iff files, so a release only adds the objects that changed. CI packs them with
+`tools/FarPack` (FAR v1a, members in ordinal name order), checks the result with `tools/FarPack/verify_far.py` (entry count, byte-for-byte round
+trip, MD5s from `MANIFEST.txt`) and deletes `far/` before testing and packaging, so only the .far ships.
 
 ## Releasing
 
-1. Update `install_files/` (and `installer_src/docs/INSTALL.txt`), commit.
+1. Update `install_files/` (the ExpansionPack8.far members go unpacked into `ExpansionPack8/far/`) and
+   `installer_src/docs/INSTALL.txt`, commit.
 2. `git tag v1.2.0 && git push origin main v1.2.0`
 
 The workflow (`.github/workflows/build.yml`, Windows runner) then:
@@ -77,10 +83,13 @@ Support / scripting: `SeasonsSetup.exe --cli status|install|uninstall|recover "<
 ## Local development (macOS)
 
 ```
+# real-package tests need the .far: pack a copy of install_files and drop far/ there
+cp -R install_files /tmp/files && dotnet run --project tools/FarPack -- /tmp/files/ExpansionPack8/far \
+  /tmp/files/ExpansionPack8/ExpansionPack8.far && rm -rf /tmp/files/ExpansionPack8/far
 cd installer_src
 dotnet run                                   # UI without a payload (Install shows "installer damaged")
 SDKROOT=$(xcrun --sdk macosx --show-sdk-path) dotnet publish -c Release -r osx-arm64 -o /tmp/pub
-python3 tools/test_installer.py --exe /tmp/pub/SeasonsSetup --real ../install_files --docs docs
+python3 tools/test_installer.py --exe /tmp/pub/SeasonsSetup --real /tmp/files --docs docs
 ```
 
 A `payload.zip` (from `make_payload.py`) next to the executable is also picked up, for UI testing.

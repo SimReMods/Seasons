@@ -26,7 +26,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Git LFS (ExpansionPack8.far): cache the objects so each build doesn't spend LFS bandwidth.
+      # Git LFS (install_files: the game files, incl. the ExpansionPack8/far/ members): cache the objects so each
+      # build doesn't spend LFS bandwidth.
       - name: List LFS objects
         run: git lfs ls-files --long | cut -d ' ' -f1 | sort > .lfs-assets-id
       - name: Cache LFS objects
@@ -44,6 +45,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+
+      # ExpansionPack8.far is not committed: install_files/ExpansionPack8/far/ holds its members as separate files and
+      # FarPack packs them here.
+      - name: Pack ExpansionPack8.far (FarPack)
+        run: dotnet run --project tools/FarPack -c Release -- install_files/ExpansionPack8/far install_files/ExpansionPack8/ExpansionPack8.far
+
+      - name: Verify ExpansionPack8.far (independent re-read, round trip, MANIFEST.txt MD5s)
+        run: |
+          python tools/FarPack/verify_far.py install_files/ExpansionPack8/far install_files/ExpansionPack8/ExpansionPack8.far \
+            --manifest install_files/MANIFEST.txt
+          # the members ship inside the .far only: drop the unpacked copy before the tests and the payload
+          rm -rf install_files/ExpansionPack8/far
+          test ! -e install_files/ExpansionPack8/far
 
       - name: Version
         id: version
