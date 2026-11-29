@@ -10,7 +10,7 @@ public partial class MainWindow : Window
 {
     private const string ProductName = "The Sims: Seasons";
 
-    private const string WebsiteUrl = "https://simremods.github.io";
+    private const string WebsiteUrl = "https://simremods.github.io/Seasons/";
 
     private static readonly Point[] ArcSlots =
     [

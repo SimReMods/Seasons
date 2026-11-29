@@ -293,13 +293,63 @@ static BOOL CALLBACK CopyProc(HWND hwnd, UINT msg, WPARAM, LPARAM lp)
     return FALSE;
 }
 
+/* Shortens a path that is too wide for the label to "C:\Program Files\Maxis\...\" plus as many of its last characters
+   as fit (same rule as FitPath in the modern setup). */
+static void FitPath(HWND label, const char *path, char *out, int outSize)
+{
+    RECT r;
+    HDC dc = GetDC(label);
+    HFONT old = (HFONT)SelectObject(dc, (HFONT)SendMessageA(label, WM_GETFONT, 0, 0));
+    int width, len = lstrlenA(path), cut = 0, seps, keep, i, lo, hi;
+    char head[MAX_PATH + 4];
+    SIZE sz;
+    GetClientRect(label, &r);
+    width = r.right - r.left;
+
+#define FITS(s) (GetTextExtentPoint32A(dc, (s), lstrlenA(s), &sz), sz.cx <= width)
+    lstrcpynA(out, path, outSize);
+    if (!FITS(out) && len < MAX_PATH)
+    {
+        /* keep the drive and the first two folders ("C:\Program Files\Maxis\"), or only the first one, or nothing,
+           whichever still leaves room for the end of the path (its last 16 characters) */
+        const char *end = path + (len > 16 ? len - 16 : 0);
+        lstrcpyA(head, "...");
+        for (keep = 3; keep >= 2 && !cut; keep--)
+        {
+            int at = 0;
+            for (i = 0, seps = 0; i < len && !at; i++)
+                if ((path[i] == '\\' || path[i] == '/') && ++seps == keep) at = i + 1;
+            if (!at) continue;
+            lstrcpynA(head, path, at + 1);
+            lstrcatA(head, "...");
+            wsprintfA(out, "%s%s", head, end);
+            if (FITS(out)) cut = at; else lstrcpyA(head, "...");
+        }
+
+        lo = cut > 1 ? cut : 1;
+        hi = len - 1;
+        while (lo < hi)                                   /* first tail start that fits (binary search) */
+        {
+            int mid = (lo + hi) / 2;
+            wsprintfA(out, "%s%s", head, path + mid);
+            if (FITS(out)) hi = mid; else lo = mid + 1;
+        }
+        wsprintfA(out, "%s%s", head, path + lo);
+    }
+#undef FITS
+    SelectObject(dc, old);
+    ReleaseDC(label, dc);
+}
+
 static void OnProgress(DWORD done, DWORD total, const char *text)
 {
     int percent = total ? (int)((double)done * 100 / total) : 0;
     if (percent > 100) percent = 100;
     if (g_copy)
     {
-        SetDlgItemTextA(g_copy, IDC_COPY_FILE, text);
+        char shown[MAX_PATH + 8];
+        FitPath(GetDlgItem(g_copy, IDC_COPY_FILE), text, shown, sizeof shown);
+        SetDlgItemTextA(g_copy, IDC_COPY_FILE, shown);
         if (percent != g_percent)
         {
             g_percent = percent;
@@ -503,7 +553,7 @@ static BOOL CALLBACK WizardProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         HICON icon = LoadIconA(g_inst, MAKEINTRESOURCEA(IDI_SETUP));
         SendMessageA(hwnd, WM_SETICON, ICON_BIG, (LPARAM)icon);
         SendMessageA(hwnd, WM_SETICON, ICON_SMALL, (LPARAM)icon);
-        RECT r = { 120, 204, 0, 38 };   // picture column width, page bottom, header height (dialog units)
+        RECT r = { 120, 200, 0, 38 };   // picture column width, page bottom (above the brand label), header height (DLU)
         MapDialogRect(hwnd, &r);
         g_colPx = r.left;
         g_bottomPx = r.top;

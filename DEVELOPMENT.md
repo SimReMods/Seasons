@@ -34,9 +34,9 @@ The workflow (`.github/workflows/build.yml`, Windows runner) then:
 3. builds the payload (mod files + `manifest.json` with every file's size and SHA-256 + readme + Avalonia's
    native DLLs) and appends it to the exe, so **one exe** is all that ships;
 4. packages the release files and attaches them to a GitHub Release:
-   - `TheSimsSeasons-Win10.zip`: `SeasonsSetup.exe` + `version.txt`
-   - `TheSimsSeasons-Win98.zip`: the Windows 9x setup (see below) + `version.txt`
-   - `TheSimsSeasons-Win10.iso` / `-Win98.iso`: CD images of those folders with an `AUTORUN.INF` (opens the setup,
+   - `TheSimsSeasons-Win10-Win11.zip`: `SeasonsSetup.exe` + `version.txt`
+   - `TheSimsSeasons-Win98-WinXP-Win7.zip`: the Windows 9x setup (see below) + `version.txt`
+   - `TheSimsSeasons-Win10-Win11.iso` / `-Win98-WinXP-Win7.iso`: CD images of those folders with an `AUTORUN.INF` (opens the setup,
      uses its icon, sets the drive label), ISO 9660 + Joliet, made by `installer_src/tools/make_iso.py` (pycdlib)
    - `TheSimsSeasons-Manual.zip`: `Game Files/`, one `Mods - <game version>/` folder per edition, the Windows 98/XP
      mod loader and a README for copying by hand, made by `installer_src/tools/make_manual_zip.py`
@@ -45,11 +45,14 @@ The workflow (`.github/workflows/build.yml`, Windows runner) then:
    release (never a pre-release), so "latest" includes beta tags.
 
 The workflow also downloads the latest [SimsModLoader](https://github.com/SimReMods/SimsModLoader/releases) assets,
-one zip per mod and game edition, and merges them into the package as edition-specific files:
+one zip per mod and game edition (or one zip for all editions, which is split: each edition gets its own
+`mods/<mod>_<edition>.dll` plus the shared winmm.dll and readme), and merges them into the package as
+edition-specific files:
 
 | mod | zips |
 |---|---|
-| Seasons | `seasons_steam-DO-NOT-DOWNLOAD.zip`, `seasons_ea-DO-NOT-DOWNLOAD.zip`, `seasons_cc-DO-NOT-DOWNLOAD.zip` |
+| Seasons | `seasons-DO-NOT-DOWNLOAD.zip` (all editions) |
+| Type attribute table fix | `util_tatt_outofbounds-DO-NOT-DOWNLOAD.zip` (all editions) |
 | Visit Lots | `visit_lots_steam.zip`, `visit_lots_ea.zip`, `visit_lots_cc.zip` |
 | Eyedropper | `eyedropper_steam.zip`, `eyedropper_ea.zip`, `eyedropper_cc.zip` |
 
@@ -122,7 +125,7 @@ Win32, also runs on newer Windows), with the same autorun menu and InstallShield
 Built with Open Watcom 2.0 and Python 3 (CI installs Open Watcom with `open-watcom/setup-watcom`):
 
     installer_9x\build.bat                       (uses C:\WATCOM, or set WATCOM=...)
-    python installer_9x\make_package.py build\payload.zip installer_9x\SETUP9X.EXE dist\win9x --zip dist\TheSimsSeasons-Win98.zip
+    python installer_9x\make_package.py build\payload.zip installer_9x\SETUP9X.EXE dist\win9x --zip dist\TheSimsSeasons-Win98-WinXP-Win7.zip
 
 - `make_art.py` (run by build.bat) converts the `installer_assets` art into BMPs under `installer_9x/art/` (the
   wizard pictures, and the title as picture + mask)

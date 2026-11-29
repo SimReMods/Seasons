@@ -635,11 +635,44 @@ public partial class SetupWindow : Window
     private void SetCopyProgress(double fraction, string file)
     {
         var percent = (int)Math.Clamp(fraction * 100, 0, 100);
-        CopyFile.Text = file;
+        CopyFile.Text = FitPath(file, CopyFile.Bounds.Width > 0 ? CopyFile.Bounds.Width : 296);
         CopyPercentDark.Text = CopyPercentLight.Text = percent + "%";
         var width = CopyBar.Bounds.Width > 0 ? CopyBar.Bounds.Width : 292;
         CopyPercentLight.Width = width;          // centred over the whole bar, clipped by the navy fill
         CopyFill.Width = width * percent / 100;
+    }
+
+    /// <summary>
+    /// Shortens a path that is too wide for the copy box to "C:\Program Files\Maxis\...\" plus as many of its last
+    /// characters as fit (same rule as FitPath in the Windows 9x setup).
+    /// </summary>
+    private string FitPath(string path, double width)
+    {
+        var typeface = new Typeface(CopyFile.FontFamily, CopyFile.FontStyle, CopyFile.FontWeight);
+        bool Fits(string s) => new FormattedText(s, System.Globalization.CultureInfo.CurrentCulture,
+            FlowDirection.LeftToRight, typeface, CopyFile.FontSize, null).WidthIncludingTrailingWhitespace <= width;
+        if (Fits(path)) return path;
+
+        // keep the drive and the first two folders ("C:\Program Files\Maxis\"), or only the first one, or nothing,
+        // whichever still leaves room for the end of the path (its last 16 characters)
+        var end = path[Math.Max(0, path.Length - 16)..];
+        string head = "...";
+        var cut = 0;
+        for (var keep = 3; keep >= 2 && head == "..."; keep--)
+        {
+            var at = 0;
+            for (int i = 0, seps = 0; i < path.Length && at == 0; i++)
+                if (path[i] is '\\' or '/' && ++seps == keep) at = i + 1;
+            if (at > 0 && Fits(path[..at] + "..." + end)) { head = path[..at] + "..."; cut = at; }
+        }
+
+        int lo = Math.Max(cut, 1), hi = path.Length - 1;     // first tail start that fits (binary search)
+        while (lo < hi)
+        {
+            var mid = (lo + hi) / 2;
+            if (Fits(head + path[mid..])) hi = mid; else lo = mid + 1;
+        }
+        return head + path[lo..];
     }
 
     /// <summary>"Copying ExpansionPack8/x.far" becomes the full destination path, as the classic setup showed it.</summary>

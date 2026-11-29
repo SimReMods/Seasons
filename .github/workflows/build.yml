@@ -2,11 +2,11 @@ name: Build installer
 
 # Tag push (v1.2.0)  -> version 1.2.0, GitHub Release with these files (no version in the names, so
 #                       https://github.com/SimReMods/Seasons/releases/latest/download/<file> stays a stable link):
-#                         TheSimsSeasons-Manual.zip   game files + mod folders to copy by hand
-#                         TheSimsSeasons-Win10.zip    setup for Windows 10/11 (SeasonsSetup.exe)
-#                         TheSimsSeasons-Win98.zip    setup for Windows 98/ME/XP/7 (SETUP9X.EXE + DATA)
-#                         TheSimsSeasons-Win10.iso    CD image of the Windows 10/11 setup (autorun)
-#                         TheSimsSeasons-Win98.iso    CD image of the Windows 98/XP/7 setup (autorun)
+#                         TheSimsSeasons-Manual.zip             game files + mod folders to copy by hand
+#                         TheSimsSeasons-Win10-Win11.zip        setup for Windows 10/11 (SeasonsSetup.exe)
+#                         TheSimsSeasons-Win98-WinXP-Win7.zip   setup for Windows 98/ME/XP/7 (SETUP9X.EXE + DATA)
+#                         TheSimsSeasons-Win10-Win11.iso        CD image of the Windows 10/11 setup (autorun)
+#                         TheSimsSeasons-Win98-WinXP-Win7.iso   CD image of the Windows 98/XP/7 setup (autorun)
 #                       Always a full (latest) release, also for v1.0-beta1 tags (setup still warns about beta).
 # Anything else      -> version <VERSION>-dev.<run>, zip uploaded as a workflow artifact.
 on:
@@ -78,16 +78,17 @@ jobs:
           echo "Building version $version"
 
       # SimsModLoader release assets (latest release): one zip per mod and game edition
-      # (steam = Legacy Collection on Steam, ea = Legacy Collection in the EA app, cc = Complete Collection).
-      # Each holds winmm.dll (the loader), mods/<mod>.dll and its README; setup installs the set matching the
-      # user's game. Seasons is listed first so its winmm.dll wins. Missing zips fail a release (tag) build
+      # (steam = Legacy Collection on Steam, ea = Legacy Collection in the EA app, cc = Complete Collection),
+      # or one zip for all editions (@all: mods/<mod>_steam.dll, _ea.dll and _cc.dll; each edition gets only its
+      # own). Each holds winmm.dll (the loader), the mod dlls and a README; setup installs the set
+      # matching the user's game. Seasons is listed first so its winmm.dll wins. Missing zips fail a release (tag) build
       # and only warn on other builds.
       - name: Download mod loader zips
         id: modloader
         env:
           BASE_URL: https://github.com/SimReMods/SimsModLoader/releases/latest/download
           ZIPS: >-
-            seasons_steam-DO-NOT-DOWNLOAD.zip@steam seasons_ea-DO-NOT-DOWNLOAD.zip@ea seasons_cc-DO-NOT-DOWNLOAD.zip@cc
+            seasons-DO-NOT-DOWNLOAD.zip@all util_tatt_outofbounds-DO-NOT-DOWNLOAD.zip@all
             visit_lots_steam.zip@steam visit_lots_ea.zip@ea visit_lots_cc.zip@cc
             eyedropper_steam.zip@steam eyedropper_ea.zip@ea eyedropper_cc.zip@cc
         run: |
@@ -150,7 +151,7 @@ jobs:
           mkdir -p dist/pkg
           python installer_src/tools/append_payload.py publish/SeasonsSetup.exe build/payload.zip dist/pkg/SeasonsSetup.exe
           { echo "$v"; cat build/modloader/sources.txt; } > dist/pkg/version.txt
-          (cd dist/pkg && 7z a -tzip -mx=1 ../TheSimsSeasons-Win10.zip SeasonsSetup.exe version.txt > /dev/null)
+          (cd dist/pkg && 7z a -tzip -mx=1 ../TheSimsSeasons-Win10-Win11.zip SeasonsSetup.exe version.txt > /dev/null)
 
       - name: Smoke test the single exe (starts UI from the embedded runtime)
         continue-on-error: true
@@ -172,13 +173,13 @@ jobs:
         run: |
           python installer_9x/make_package.py build/payload.zip installer_9x/SETUP9X.EXE dist/win9x ${{ steps.modloader.outputs.old_loader }}
           cp dist/pkg/version.txt dist/win9x/version.txt
-          (cd dist/win9x && 7z a -tzip -mx=5 ../TheSimsSeasons-Win98.zip . > /dev/null)
+          (cd dist/win9x && 7z a -tzip -mx=5 ../TheSimsSeasons-Win98-WinXP-Win7.zip . > /dev/null)
 
       - name: CD images (ISO 9660 + Joliet, autorun)
         run: |
           python -m pip install -q pycdlib
-          python installer_src/tools/make_iso.py dist/pkg dist/TheSimsSeasons-Win10.iso --open SeasonsSetup.exe
-          python installer_src/tools/make_iso.py dist/win9x dist/TheSimsSeasons-Win98.iso --open SETUP9X.EXE
+          python installer_src/tools/make_iso.py dist/pkg dist/TheSimsSeasons-Win10-Win11.iso --open SeasonsSetup.exe
+          python installer_src/tools/make_iso.py dist/win9x dist/TheSimsSeasons-Win98-WinXP-Win7.iso --open SETUP9X.EXE
           ls -la dist
 
       - uses: actions/upload-artifact@v4
@@ -198,6 +199,6 @@ jobs:
           v="${{ steps.version.outputs.version }}"
           # never a pre-release: /releases/latest only ever points at full releases
           gh release create "$GITHUB_REF_NAME" \
-            dist/TheSimsSeasons-Manual.zip dist/TheSimsSeasons-Win10.zip dist/TheSimsSeasons-Win98.zip \
-            dist/TheSimsSeasons-Win10.iso dist/TheSimsSeasons-Win98.iso \
+            dist/TheSimsSeasons-Manual.zip dist/TheSimsSeasons-Win10-Win11.zip dist/TheSimsSeasons-Win98-WinXP-Win7.zip \
+            dist/TheSimsSeasons-Win10-Win11.iso dist/TheSimsSeasons-Win98-WinXP-Win7.iso \
             --title "The Sims: Seasons $v" --generate-notes --latest

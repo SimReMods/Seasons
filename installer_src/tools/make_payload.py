@@ -28,6 +28,11 @@ def is_readme(rel):
     name = rel.lower()
     return "/" not in name and name.startswith("readme") and name.endswith(".txt")
 
+def other_edition(rel, edition):
+    """True for mods/<mod>_<another edition>.dll."""
+    stem = rel.lower().rsplit(".", 1)[0]
+    return rel.lower().startswith("mods/") and any(stem.endswith("_" + e) for e in EDITIONS if e != edition)
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--files", required=True)
@@ -36,7 +41,7 @@ def main():
     ap.add_argument("--docs")
     ap.add_argument("--runtime", help="publish dir; its native libraries go into runtime/")
     ap.add_argument("--commit", default=os.environ.get("GITHUB_SHA"))
-    ap.add_argument("--extra-zip", action="append", default=[], metavar="ZIP@EDITION")
+    ap.add_argument("--extra-zip", action="append", default=[], metavar="ZIP@EDITION", help="EDITION: steam, ea, cc or all")
     a = ap.parse_args()
 
     entries = {}
@@ -60,20 +65,25 @@ def main():
 
     docs = []
     for spec in a.extra_zip:
+        # ZIP@all: one zip for every edition (mods/<mod>_steam.dll, _ea.dll, _cc.dll), split like three separate
+        # zips: each edition gets the shared files (winmm.dll, readme) and only its own mods/<mod>_<edition>.dll
         path, _, edition = spec.partition("@")
-        if edition not in EDITIONS:
-            sys.exit(f"--extra-zip needs ZIP@EDITION with edition one of {EDITIONS}: {spec}")
+        if edition not in EDITIONS + ("all",):
+            sys.exit(f"--extra-zip needs ZIP@EDITION with edition one of {EDITIONS + ('all',)}: {spec}")
         with zipfile.ZipFile(path) as z:
             for info in z.infolist():
                 rel = info.filename.replace("\\", "/")
                 if info.is_dir() or rel.rsplit("/", 1)[-1] in IGNORED:
                     continue
                 data = z.read(info)
-                if is_readme(rel):
-                    docs.append((f"docs/{edition}/{rel}", data))
-                    continue
-                add_entry(rel, edition, len(data), hashlib.sha256(data).hexdigest(),
-                          ("zip", path, info.filename), os.path.basename(path))
+                for ed in EDITIONS if edition == "all" else (edition,):
+                    if edition == "all" and other_edition(rel, ed):
+                        continue
+                    if is_readme(rel):
+                        docs.append((f"docs/{ed}/{rel}", data))
+                        continue
+                    add_entry(rel, ed, len(data), hashlib.sha256(data).hexdigest(),
+                              ("zip", path, info.filename), os.path.basename(path))
 
     for edition in EDITIONS:
         mods = sorted(e["path"] for e in entries.values() if e["variant"] == edition and e["path"].lower().startswith("mods/"))

@@ -14,7 +14,7 @@
 #include "art/art.h"
 
 #define PRODUCT       "The Sims: Seasons"
-#define WEBSITE_URL   "https://simremods.github.io"
+#define WEBSITE_URL   "https://simremods.github.io/Seasons/"
 #define STATE_DIR     "SeasonsSetup"
 #define STATE_FILE    "SeasonsSetup\\STATE9X.TXT"
 #define BACKUP_DIR    "SeasonsSetup\\backup"

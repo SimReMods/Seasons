@@ -115,7 +115,7 @@
                                     Background="#F2F2F2" Width="320" Height="96" Margin="0,0,12,12"
                                     HorizontalAlignment="Right" VerticalAlignment="Bottom">
       <StackPanel Margin="10,9,10,0">
-        <TextBlock Name="CopyFile" TextTrimming="PathSegmentEllipsis" Height="16" />
+        <TextBlock Name="CopyFile" TextTrimming="None" ClipToBounds="True" Height="16" />
         <classic:ClassicBorderDecorator BorderStyle="Sunken" BorderThickness="2" Background="White" Height="20"
                                         Margin="0,3,0,0">
           <Panel Name="CopyBar">

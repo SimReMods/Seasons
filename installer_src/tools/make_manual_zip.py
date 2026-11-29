@@ -23,8 +23,8 @@ EDITIONS = [
 README = """The Sims: Seasons {version} - manual installation
 ==================================================
 
-Use this only if you cannot use the setup program. The setup (TheSimsSeasons-Win10 for Windows 10/11,
-TheSimsSeasons-Win98 for Windows 98/XP/7) backs up every original game file it replaces, picks the right
+Use this only if you cannot use the setup program. The setup (TheSimsSeasons-Win10-Win11 for Windows 10/11,
+TheSimsSeasons-Win98-WinXP-Win7 for Windows 98/XP/7) backs up every original game file it replaces, picks the right
 mod files for your game and can remove Seasons again. Copying by hand does none of that.
 
 1. Close The Sims.
