@@ -1,4 +1,4 @@
-The Sims: Seasons - Seasons_2026-11-28
+The Sims: Seasons - Seasons_2026-11-29
 
 Install: copy the contents of this folder into your The Sims game folder
 (the folder that contains Sims.exe and GameData). Allow it to merge folders.
@@ -31,6 +31,24 @@ archives, which are not touched; deleting the loose file reverts to Maxis:
   GameData/Objects/Plants.iff
   GameData/Objects/Shrubs.iff
   GameData/Objects/Trees.iff
+  UIGraphics/Other/SetupDN.bmp
+  UIGraphics/Other/SetupDu.bmp
+  UIGraphics/Other/SetupFI.bmp
+  UIGraphics/Other/SetupIt.bmp
+  UIGraphics/Other/SetupKo.bmp
+  UIGraphics/Other/SetupNO.bmp
+  UIGraphics/Other/SetupPg.bmp
+  UIGraphics/Other/SetupPo.bmp
+  UIGraphics/Other/SetupSC.bmp
+  UIGraphics/Other/SetupSw.bmp
+  UIGraphics/Other/SetupTC.bmp
+  UIGraphics/Other/SetupTh.bmp
+  UIGraphics/Other/Setupde.bmp
+  UIGraphics/Other/Setupfr.BMP
+  UIGraphics/Other/Setupjp.bmp
+  UIGraphics/Other/Setupsp.bmp
+  UIGraphics/Other/setup.bmp
+  UIGraphics/Other/setupuk.bmp
 
 These REPLACE existing Maxis files (downloads, startup splash, loading-screen text) - back them up first if you want to revert:
   Downloads/CopedFlowers/FlowersCoped.iff
