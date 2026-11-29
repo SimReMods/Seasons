@@ -1,12 +1,12 @@
-The Sims: Seasons - Seasons_2026-11-27
+The Sims: Seasons - Seasons_2026-11-29
 
 Install: copy the contents of this folder into your The Sims game folder
 (the folder that contains Sims.exe and GameData). Allow it to merge folders.
 
-Seasons objects are in ExpansionPack8/ExpansionPack8.far. Animations, skins, SeasonsCareers.iff and the
-career pictures are loose files next to it, as the game needs them.
+Everything of Seasons' own - objects, animations, skins, careers - is in one file,
+ExpansionPack8/ExpansionPack8.far. Seasons walls and floors are new files in GameData/Walls and GameData/Floors.
 
-These files are loose same-name overrides of Maxis objects. Maxis keeps the originals inside .far
+These files are loose same-name overrides of Maxis files. Maxis keeps the originals inside .far
 archives, which are not touched; deleting the loose file reverts to Maxis:
   ExpansionPack2/Shrubs2.iff
   ExpansionPack3/TreeCurb.iff
@@ -31,10 +31,48 @@ archives, which are not touched; deleting the loose file reverts to Maxis:
   GameData/Objects/Plants.iff
   GameData/Objects/Shrubs.iff
   GameData/Objects/Trees.iff
+  UIGraphics/Other/SetupDN.bmp
+  UIGraphics/Other/SetupDu.bmp
+  UIGraphics/Other/SetupFI.bmp
+  UIGraphics/Other/SetupIt.bmp
+  UIGraphics/Other/SetupKo.bmp
+  UIGraphics/Other/SetupNO.bmp
+  UIGraphics/Other/SetupPg.bmp
+  UIGraphics/Other/SetupPo.bmp
+  UIGraphics/Other/SetupSC.bmp
+  UIGraphics/Other/SetupSw.bmp
+  UIGraphics/Other/SetupTC.bmp
+  UIGraphics/Other/SetupTh.bmp
+  UIGraphics/Other/Setupde.bmp
+  UIGraphics/Other/Setupfr.BMP
+  UIGraphics/Other/Setupjp.bmp
+  UIGraphics/Other/Setupsp.bmp
+  UIGraphics/Other/setup.bmp
+  UIGraphics/Other/setupuk.bmp
 
-These REPLACE existing Maxis download files - back them up first if you want to revert:
+These REPLACE existing Maxis files (downloads, startup splash, loading-screen text) - back them up first if you want to revert:
   Downloads/CopedFlowers/FlowersCoped.iff
   Downloads/Plants2/Plants2.iff
   Downloads/Topiaries/Topiaries.iff
+  GameData/UIText.iff
+  UIGraphics/Logos/SetupDN.bmp
+  UIGraphics/Logos/SetupDu.bmp
+  UIGraphics/Logos/SetupFI.bmp
+  UIGraphics/Logos/SetupIt.bmp
+  UIGraphics/Logos/SetupKo.bmp
+  UIGraphics/Logos/SetupNO.bmp
+  UIGraphics/Logos/SetupPg.bmp
+  UIGraphics/Logos/SetupPo.bmp
+  UIGraphics/Logos/SetupSC.bmp
+  UIGraphics/Logos/SetupSw.bmp
+  UIGraphics/Logos/SetupTC.bmp
+  UIGraphics/Logos/SetupTh.bmp
+  UIGraphics/Logos/Setupde.bmp
+  UIGraphics/Logos/Setupfr.BMP
+  UIGraphics/Logos/Setupjp.bmp
+  UIGraphics/Logos/Setupsp.bmp
+  UIGraphics/Logos/setup.bmp
+  UIGraphics/Logos/setupuk.bmp
 
-Uninstall: delete the ExpansionPack8 folder, the Seasons walls/floors and the override files above.
+Uninstall: delete the ExpansionPack8 folder, the Seasons walls/floors and the override files above,
+and put back the replaced files.

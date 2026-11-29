@@ -6,6 +6,8 @@
 - the entry count equals the number of files in <folder> (hidden files / Thumbs.db / desktop.ini excepted);
 - every entry has a file of the same name in <folder> and is byte-identical to it (round trip);
 - entries are in ordinal name order, the data starts at 16 and nothing follows the manifest;
+- no member is a text .cmx / .skn (the game reads those only as loose files; inside a .far they must be the binary
+  .cmx.bcf / .bmf);
 - with --manifest: every member's MD5 matches its "ExpansionPack8/<name>" line in MANIFEST.txt.
 """
 import argparse, hashlib, os, struct, sys
@@ -39,6 +41,8 @@ def main():
     if p != len(raw): sys.exit("trailing bytes after the manifest")
     if count != len(files): sys.exit(f"{count} entries for {len(files)} files")
     if names != files: sys.exit("entries are not the folder's files in ordinal name order")
+    text = [n for n in names if n.lower().endswith((".cmx", ".skn"))]
+    if text: sys.exit(f"text character files cannot be read from a .far, ship them as .cmx.bcf / .bmf: {text[:5]}")
     if a.manifest:
         md5s = {}
         for line in open(a.manifest, encoding="utf-8"):

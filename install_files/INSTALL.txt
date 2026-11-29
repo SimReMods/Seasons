@@ -3,10 +3,10 @@ The Sims: Seasons - Seasons_2026-11-29
 Install: copy the contents of this folder into your The Sims game folder
 (the folder that contains Sims.exe and GameData). Allow it to merge folders.
 
-Seasons objects are in ExpansionPack8/ExpansionPack8.far. Animations, skins, SeasonsCareers.iff and the
-career pictures are loose files next to it, as the game needs them.
+Everything of Seasons' own - objects, animations, skins, careers - is in one file,
+ExpansionPack8/ExpansionPack8.far. Seasons walls and floors are new files in GameData/Walls and GameData/Floors.
 
-These files are loose same-name overrides of Maxis objects. Maxis keeps the originals inside .far
+These files are loose same-name overrides of Maxis files. Maxis keeps the originals inside .far
 archives, which are not touched; deleting the loose file reverts to Maxis:
   ExpansionPack2/Shrubs2.iff
   ExpansionPack3/TreeCurb.iff
@@ -74,4 +74,5 @@ These REPLACE existing Maxis files (downloads, startup splash, loading-screen te
   UIGraphics/Logos/setup.bmp
   UIGraphics/Logos/setupuk.bmp
 
-Uninstall: delete the ExpansionPack8 folder, the Seasons walls/floors and the override files above.
+Uninstall: delete the ExpansionPack8 folder, the Seasons walls/floors and the override files above,
+and put back the replaced files.
