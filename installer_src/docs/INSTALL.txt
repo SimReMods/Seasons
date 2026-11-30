@@ -1,4 +1,4 @@
-The Sims: Seasons - Seasons_2026-11-29
+The Sims: Seasons - Seasons_2026-11-30
 
 Install: copy the contents of this folder into your The Sims game folder
 (the folder that contains Sims.exe and GameData). Allow it to merge folders.
