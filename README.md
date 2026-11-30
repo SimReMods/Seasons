@@ -1,5 +1,7 @@
 # The Sims: Seasons
 
+> Discord: http://discord.gg/VNWQECKBNB
+
 **The Sims: Seasons** is a custom, fan-made expansion pack for the original **The Sims** (The Sims 1).
 It brings seasons to your neighborhood and adds:
 
