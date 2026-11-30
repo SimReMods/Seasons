@@ -4,9 +4,9 @@
 #include "common.h"
 
 enum { HIT_NONE = -1, HIT_MAXIS = ART_BUTTONS, HIT_PILL };
-enum { B_INSTALL, B_PLAY, B_WEBSITE, B_INFO, B_EXIT };
+enum { B_INSTALL, B_DISCORD, B_WEBSITE, B_INFO, B_EXIT };
 
-static const char *g_labels[ART_BUTTONS] = { "Install", "Play The Sims", "Visit TheSims.com", "More Information", "Exit" };
+static const char *g_labels[ART_BUTTONS] = { "Install", "Open Discord", "Visit TheSims.com", "More Information", "Exit" };
 static BOOL g_enabled[ART_BUTTONS] = { TRUE, TRUE, TRUE, TRUE, TRUE };
 
 static HWND g_menu, g_edit;
@@ -52,10 +52,9 @@ static void Blit(HDC dc, HBITMAP bmp, int x, int y, int w, int h)
 
 static void RefreshState()
 {
-    char installed[64] = "", exe[MAX_PATH];
+    char installed[64] = "";
     InstalledVersion(g_game, installed);
     g_labels[B_INSTALL] = ActionLabel(installed);
-    g_enabled[B_PLAY] = FindGameExe(g_game, exe);
     InvalidateRect(g_menu, NULL, FALSE);
 }
 
@@ -225,9 +224,8 @@ static void Activate(int hit)
         RefreshState();
         break;
     }
-    case B_PLAY:
-        if (LaunchGame(g_game)) DestroyWindow(g_menu);
-        else MessageBoxA(g_menu, "Could not start the game.", PRODUCT, MB_OK | MB_ICONERROR);
+    case B_DISCORD:
+        ShellExecuteA(g_menu, "open", DISCORD_URL, NULL, NULL, SW_SHOWNORMAL);
         break;
     case B_WEBSITE:
         ShellExecuteA(g_menu, "open", WEBSITE_URL, NULL, NULL, SW_SHOWNORMAL);

@@ -11,6 +11,7 @@ public partial class MainWindow : Window
     private const string ProductName = "The Sims: Seasons";
 
     private const string WebsiteUrl = "https://simremods.github.io/Seasons/";
+    private const string DiscordUrl = "https://discord.gg/VNWQECKBNB";
 
     private static readonly Point[] ArcSlots =
     [
@@ -47,14 +48,14 @@ public partial class MainWindow : Window
             ? "Install"
             : ActionLabel(ModInstaller.GetAction(SafeReadState(_simsDir), _payload.Version));
         InstallButton.IsEnabled = !_busy && _payload is not null;
-        PlayButton.IsEnabled = !_busy && _simsDir is not null && SimsLocator.FindGameExe(_simsDir) is not null;
+        DiscordButton.IsEnabled = !_busy;
         ReadmeButton.IsEnabled = !_busy;
         ExitButton.IsEnabled = !_busy;
     }
 
     private void LayoutMenu()
     {
-        var buttons = new[] { InstallButton, PlayButton, WebsiteButton, ReadmeButton, ExitButton }
+        var buttons = new[] { InstallButton, DiscordButton, WebsiteButton, ReadmeButton, ExitButton }
             .Where(b => b.IsVisible).ToArray();
 
         var polar = ArcSlots.Select(p =>
@@ -119,14 +120,7 @@ public partial class MainWindow : Window
         RefreshState();
     }
 
-    private async void OnPlay(object? sender, RoutedEventArgs e)
-    {
-        if (_simsDir is null) return;
-        if (SimsLocator.TryLaunch(_simsDir, out var error))
-            Close();
-        else
-            await AlertAsync("Could not start the game", error ?? "Unknown error.");
-    }
+    private void OnDiscord(object? sender, RoutedEventArgs e) => OpenUrl(DiscordUrl);
 
     private async void OnReadme(object? sender, RoutedEventArgs e)
     {

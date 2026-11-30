@@ -24,10 +24,10 @@
                     DiscCentre="37.5,48" DiscRadius="28.5"
                     NormalImage="/Assets/Buttons/install_normal.png" HoverImage="/Assets/Buttons/install_hover.png"
                     PressedImage="/Assets/Buttons/install_pressed.png" Click="OnInstall" />
-      <c:SimsButton Name="PlayButton" Label="Play The Sims"
+      <c:SimsButton Name="DiscordButton" Label="Open Discord"
                     DiscCentre="37.5,48" DiscRadius="28.5"
                     NormalImage="/Assets/Buttons/play_normal.png" HoverImage="/Assets/Buttons/play_hover.png"
-                    PressedImage="/Assets/Buttons/play_pressed.png" Click="OnPlay" />
+                    PressedImage="/Assets/Buttons/play_pressed.png" Click="OnDiscord" />
       <c:SimsButton Name="WebsiteButton" Label="Visit TheSims.com"
                     DiscCentre="26.5,27.5" DiscRadius="25.5"
                     NormalImage="/Assets/Buttons/website_normal.png" HoverImage="/Assets/Buttons/website_hover.png"
