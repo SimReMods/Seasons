@@ -110,7 +110,8 @@ static void ShowPage(int page)
         Text(IDC_EXT_TITLE, "Welcome to the Setup Wizard for " PRODUCT);
         wsprintfA(text, "The Setup Wizard will install " PRODUCT " %s on your computer. To continue, click Next.\n\n"
                         "It is strongly recommended that you close The Sims and all other programs before continuing.\n\n"
-                        "Every original game file Setup replaces is kept so it can be restored when you remove Seasons.",
+                        "Your saved games will be backed up before any changes are made, and every original game file "
+                        "Setup replaces is kept so it can be restored when you remove Seasons.",
                   g_version);
         Text(IDC_EXT_TEXT, text);
         break;
@@ -212,7 +213,8 @@ static void ShowPage(int page)
         Header("Remove the Program", "You have chosen to remove " PRODUCT " from your game.");
         Show(IDC_BODY2, TRUE);
         wsprintfA(text, "Setup is ready to remove " PRODUCT " %s from:\n%s\n\n"
-                        "Every file Seasons added will be deleted and the original game files it replaced will be restored.\n\n"
+                        "Every file Seasons added will be deleted and the original game files it replaced will be restored. "
+                        "Your saved games are backed up first.\n\n"
                         "Click Remove to continue, or Back to change your choice.", g_installed, g_game);
         Text(IDC_BODY2, text);
         Text(IDOK, "&Remove");
@@ -390,36 +392,79 @@ static void Finish(BOOL ok, const char *title, const char *text, BOOL offerLaunc
     SetFocus(GetDlgItem(g_wiz, IDOK));
 }
 
-static void Run()
+// Hides the wizard and shows the copy status box (or the other way round).
+static void ShowCopyBox(BOOL show)
 {
-    char error[1024], text[2048];
-    BOOL remove = g_remove;
-    g_busy = TRUE;
-    g_page = P_PROGRESS;
-    g_percent = 0;
-    ShowWindow(g_wiz, SW_HIDE);
-    ShowSlides(TRUE);
-    g_copy = CreateDialogParamA(g_inst, MAKEINTRESOURCEA(IDD_COPY), GetParent(g_wiz), (DLGPROC)CopyProc, 0);
-    ShowWindow(g_copy, SW_SHOW);
-    Pump(g_copy);
-
-    BOOL ok = remove ? Uninstall(g_game, OnProgress, error) : Install(g_game, OnProgress, error);
-    g_busy = FALSE;
+    if (show)
+    {
+        g_percent = 0;
+        ShowWindow(g_wiz, SW_HIDE);
+        ShowSlides(TRUE);
+        g_copy = CreateDialogParamA(g_inst, MAKEINTRESOURCEA(IDD_COPY), GetParent(g_wiz), (DLGPROC)CopyProc, 0);
+        ShowWindow(g_copy, SW_SHOW);
+        Pump(g_copy);
+        return;
+    }
     DestroyWindow(g_copy);
     g_copy = NULL;
     ShowSlides(FALSE);
     ShowWindow(g_wiz, SW_SHOW);
+}
+
+static void Run()
+{
+    char error[1024], text[2048], backup[MAX_PATH], summary[MAX_PATH + 64], reason[96];
+    BOOL remove = g_remove;
+    g_busy = TRUE;
+    g_page = P_PROGRESS;
+    ShowCopyBox(TRUE);
+
+    // 1. saved games backup, like the modern setup ("<date time> before upgrade 1.2.0")
+    if (remove) lstrcpyA(reason, "remove");
+    else
+    {
+        lstrcpyA(reason, ActionLabel(g_installed));
+        CharLowerA(reason);
+        wsprintfA(reason + lstrlenA(reason), " %.60s", g_version);
+    }
+    if (BackupSaves(g_game, reason, OnProgress, backup, error))
+    {
+        if (backup[0]) wsprintfA(summary, "Your saved games were backed up to:\n%s", backup);
+        else lstrcpyA(summary, "No saved games were found to back up.");
+    }
+    else
+    {
+        ShowCopyBox(FALSE);   // ask over the wizard
+        wsprintfA(text, "Your saved games could not be backed up:\n%s\n\nContinue WITHOUT a backup?", error);
+        if (MessageBoxA(g_wiz, text, PRODUCT " Setup", MB_YESNO | MB_ICONEXCLAMATION | MB_DEFBUTTON2) != IDYES)
+        {
+            g_busy = FALSE;
+            Finish(FALSE, "Setup was cancelled", "Nothing was changed.\n\nClick Finish to close Setup.", FALSE);
+            return;
+        }
+        lstrcpyA(summary, "Saved games were NOT backed up.");
+        ShowCopyBox(TRUE);
+    }
+
+    // 2. install / uninstall
+    OnProgress(0, 1, "");
+    BOOL ok = remove ? Uninstall(g_game, OnProgress, error) : Install(g_game, OnProgress, error);
+    g_busy = FALSE;
+    ShowCopyBox(FALSE);
 
     if (ok && remove) SetAutoUpdate(g_game, FALSE);
     else if (ok && CanAutoUpdate()) SetAutoUpdate(g_game, g_autoUpdate > 0);
 
     if (ok && remove)
-        Finish(TRUE, "Uninstall Complete", PRODUCT " has been removed and the original game files were restored.\n\n"
-                                           "Click Finish to close Setup.", FALSE);
+    {
+        wsprintfA(text, PRODUCT " has been removed and the original game files were restored.\n\n%s\n\n"
+                        "Click Finish to close Setup.", summary);
+        Finish(TRUE, "Uninstall Complete", text, FALSE);
+    }
     else if (ok)
     {
-        wsprintfA(text, PRODUCT " %s has been installed.\n\nReplaced game files were backed up to:\n%s\\" STATE_DIR
-                        "\n\nClick Finish to close Setup.", g_version, g_game);
+        wsprintfA(text, PRODUCT " %s has been installed.\n\n%s\n\nReplaced game files were backed up to:\n%s\\" STATE_DIR
+                        "\n\nClick Finish to close Setup.", g_version, summary, g_game);
         Finish(TRUE, "Setup Complete", text, TRUE);
     }
     else

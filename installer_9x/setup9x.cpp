@@ -168,10 +168,20 @@ static void ShowOverlay()
     static const char intro[] =
         "Install copies the package into your The Sims folder, merging with the existing folders. "
         "Any Maxis file it replaces is backed up first, and Uninstall puts everything back.\r\n\r\n";
+    // where the saved games backup goes (BackupSaves in install.cpp)
+    char root[MAX_PATH], saves[MAX_PATH + 300];
+    if (SaveBackupRoot(root))
+        wsprintfA(saves, "Your saved games (the UserData folders) are backed up to %s before every install, update or "
+                         "removal. These copies are never deleted or restored automatically.\r\n\r\n", root);
+    else
+        lstrcpyA(saves, "Your saved games (the UserData folders) are backed up to " SAVE_BACKUP_FALLBACK " in your game "
+                        "folder before every install, update or removal. These copies are never deleted or restored "
+                        "automatically.\r\n\r\n");
     char *readme = LoadReadme();
     const char *body = readme ? readme : "The package readme is not available.";
-    char *text = (char *)malloc(sizeof intro + strlen(body) + 1);
+    char *text = (char *)malloc(sizeof intro + strlen(saves) + strlen(body) + 1);
     strcpy(text, intro);
+    strcat(text, saves);
     strcat(text, body);
     free(readme);
 

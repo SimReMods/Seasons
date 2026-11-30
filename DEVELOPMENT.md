@@ -151,8 +151,17 @@ Built with Open Watcom 2.0 and Python 3 (CI installs Open Watcom with `open-watc
 - Setup finds the game via `HKLM\SOFTWARE\Maxis\The Sims\InstallPath` (or Browse), moves every original file it
   replaces to `<game>\SeasonsSetup\backup` and lists what it did in `<game>\SeasonsSetup\STATE9X.TXT`; Uninstall
   deletes the installed files, puts the originals back and removes the folders it created. There is no rollback (a
-  failed install is recorded so it can be finished or removed) and no saved-game backup. It refuses folders where the
+  failed install is recorded so it can be finished or removed). It refuses folders where the
   modern setup installed Seasons (`SeasonsSetup\state.json`).
+- Saved games backup (`BackupSaves` in `install.cpp`, same as `SaveBackup.cs`): before every install / upgrade /
+  repair / uninstall, every non-empty `UserData*` folder is copied to
+  `My Documents\The Sims Seasons Backups\<date time> before <action>\<label>\` with a `BACKUP-INFO.txt` (same folder
+  names, labels and scanned locations as the modern setup, incl. the Vista / 7 VirtualStore). My Documents comes from
+  `SHGetSpecialFolderLocation(CSIDL_PERSONAL)`; without it the backups go to `<game>\SeasonsSetup\SaveBackups`
+  (Uninstall leaves that folder). It checks the free space, never overwrites or deletes anything, and reports paths
+  over `MAX_PATH` as an error instead of cutting them off. If the backup fails, a message box asks whether to continue
+  WITHOUT a backup (No = "Setup was cancelled", nothing changed). The finish page and "More Information" show where
+  the backups go. `SEASONS_BACKUP_ROOT` overrides the root for testing.
 - Mod loader: `winmm.dll` (from the mod zips) needs Windows 7+ and keeps the game from starting on XP, so setup only
   installs it on Windows 8 and newer. On Windows
   95/98/ME/NT/2000/XP/Vista/7 setup installs SimsModLoader's `gimex_loader.dll` (`modloader_98_xp.zip`, packaged with

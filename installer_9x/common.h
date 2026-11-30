@@ -21,6 +21,8 @@
 #define BACKUP_DIR    "SeasonsSetup\\backup"
 #define AUTOUPDATE_FILE "autoupdater.txt"     // opt-in for mods\seasons_autoupdater.dll (SimsModLoader)
 #define NEW_STATE     "SeasonsSetup\\state.json"   // written by the modern setup (SeasonsSetup.exe, Windows 10+)
+#define SAVE_BACKUP_NAME     "The Sims Seasons Backups"   // in My Documents, like the modern setup
+#define SAVE_BACKUP_FALLBACK "SeasonsSetup\\SaveBackups" // in the game folder when there is no My Documents folder
 
 // ------------------------------------------------------------------ string list
 struct List
@@ -64,6 +66,11 @@ BOOL Install(const char *game, ProgressFn progress, char *error);    // error: 1
 BOOL Uninstall(const char *game, ProgressFn progress, char *error);
 double BytesNeeded();
 double FreeBytes(const char *dir);
+
+// Saved games backup (like SaveBackup.cs in the modern setup): copies every non-empty UserData* folder into
+// <backup root>\<date time> before <reason>\. dest gets that folder, or "" when no saved games were found.
+BOOL BackupSaves(const char *game, const char *reason, ProgressFn progress, char *dest, char *error);
+BOOL SaveBackupRoot(char *out);     // My Documents\The Sims Seasons Backups (FALSE: no My Documents folder)
 
 // ------------------------------------------------------------------ game / misc helpers
 void Join(char *out, const char *a, const char *b);

@@ -541,6 +541,350 @@ BOOL Uninstall(const char *game, ProgressFn progress, char *error)
     return TRUE;
 }
 
+// ------------------------------------------------------------------ saved games backup
+//
+// Same as SaveBackup.cs in the modern setup: before every install, update or removal, every non-empty UserData*
+// folder is copied to My Documents\The Sims Seasons Backups\<yyyy-mm-dd hh-mm-ss> before <reason>\<label>\, with
+// BACKUP-INFO.txt saying where each folder came from. Nothing is ever deleted or restored automatically.
+// Without a My Documents folder the backups go to <game>\SeasonsSetup\SaveBackups (Uninstall leaves it there).
+// Searched: <game>\UserData* (Complete Collection / CD), the Vista / 7 UAC VirtualStore copy of the game folder,
+// and Saved Games\Electronic Arts\*, Documents\Electronic Arts\*, Documents\EA Games\* (Legacy Collection).
+
+#ifndef CSIDL_PERSONAL
+#define CSIDL_PERSONAL 0x0005
+#endif
+#ifndef CSIDL_LOCAL_APPDATA
+#define CSIDL_LOCAL_APPDATA 0x001C
+#endif
+
+#define MAX_SAVE_FOLDERS 64
+
+struct SaveFolder
+{
+    char source[MAX_PATH];
+    char label[MAX_PATH];           // relative path inside the backup, e.g. "Game folder\UserData"
+};
+static SaveFolder g_saves[MAX_SAVE_FOLDERS];
+static int g_saveCount;
+static double g_saveTotal, g_saveDone, g_saveFiles;
+static ProgressFn g_saveProgress;
+
+// Join, but reports a result longer than MAX_PATH instead of cutting it off.
+static BOOL JoinChecked(char *out, const char *a, const char *b)
+{
+    if (lstrlenA(a) + 1 + lstrlenA(b) >= MAX_PATH)
+    {
+        out[0] = 0;
+        return FALSE;
+    }
+    Join(out, a, b);
+    return TRUE;
+}
+
+static BOOL GetEnv(const char *name, char *out)
+{
+    DWORD n = GetEnvironmentVariableA(name, out, MAX_PATH);
+    if (n > 0 && n < MAX_PATH) return TRUE;
+    out[0] = 0;
+    return FALSE;
+}
+
+// Shell folder path; SHGetSpecialFolderLocation works on every Windows (SHGetSpecialFolderPath needs IE4 on 95).
+static BOOL SpecialFolder(int csidl, char *out)
+{
+    LPITEMIDLIST pidl;
+    out[0] = 0;
+    if (FAILED(SHGetSpecialFolderLocation(NULL, csidl, &pidl)) || !pidl) return FALSE;
+    BOOL ok = SHGetPathFromIDListA(pidl, out) && out[0];
+    LPMALLOC m;
+    if (SUCCEEDED(SHGetMalloc(&m)))
+    {
+        m->Free(pidl);
+        m->Release();
+    }
+    return ok && DirExists(out);
+}
+
+// Creates dir and every missing folder above it.
+static BOOL EnsureDir(const char *dir)
+{
+    char probe[MAX_PATH];
+    if (DirExists(dir)) return TRUE;
+    if (!JoinChecked(probe, dir, "x")) return FALSE;
+    MakeParentDirs(probe);
+    return DirExists(dir);
+}
+
+static double FindSize(const WIN32_FIND_DATAA *fd)
+{
+    return (double)fd->nFileSizeHigh * 4294967296.0 + fd->nFileSizeLow;
+}
+
+static BOOL HasEntries(const char *dir)
+{
+    char pattern[MAX_PATH];
+    WIN32_FIND_DATAA fd;
+    if (!JoinChecked(pattern, dir, "*")) return FALSE;
+    HANDLE h = FindFirstFileA(pattern, &fd);
+    if (h == INVALID_HANDLE_VALUE) return FALSE;
+    BOOL any = FALSE;
+    do any = strcmp(fd.cFileName, ".") != 0 && strcmp(fd.cFileName, "..") != 0;
+    while (!any && FindNextFileA(h, &fd));
+    FindClose(h);
+    return any;
+}
+
+static int CompareNoCase(const void *a, const void *b)
+{
+    return lstrcmpiA(*(char *const *)a, *(char *const *)b);
+}
+
+// Adds every non-empty parent\UserData* folder (sorted by name, each folder once) as label\<folder name>.
+static void AddUserData(const char *parent, const char *label)
+{
+    char pattern[MAX_PATH], path[MAX_PATH], full[MAX_PATH], *namePart;
+    WIN32_FIND_DATAA fd;
+    List names;
+    memset(&names, 0, sizeof names);
+    if (!parent[0] || !DirExists(parent) || !JoinChecked(pattern, parent, "UserData*")) return;
+    HANDLE h = FindFirstFileA(pattern, &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ListAdd(&names, fd.cFileName);
+    while (FindNextFileA(h, &fd));
+    FindClose(h);
+    if (names.n > 1) qsort(names.v, names.n, sizeof(char *), CompareNoCase);
+
+    for (int i = 0; i < names.n && g_saveCount < MAX_SAVE_FOLDERS; i++)
+    {
+        if (!JoinChecked(path, parent, names.v[i])) continue;
+        DWORD n = GetFullPathNameA(path, MAX_PATH, full, &namePart);
+        if (n == 0 || n >= MAX_PATH) lstrcpyA(full, path);
+        BOOL seen = FALSE;
+        for (int j = 0; j < g_saveCount && !seen; j++) seen = lstrcmpiA(g_saves[j].source, full) == 0;
+        if (seen || !HasEntries(full)) continue;
+        SaveFolder *f = &g_saves[g_saveCount];
+        if (!JoinChecked(f->label, label, names.v[i])) continue;
+        lstrcpyA(f->source, full);
+        g_saveCount++;
+    }
+    ListFree(&names);
+}
+
+// AddUserData for every game folder inside base (base\<game>\UserData*), labelled label\<game>.
+static void AddGameFolders(const char *base, const char *label)
+{
+    char pattern[MAX_PATH], sub[MAX_PATH], subLabel[MAX_PATH];
+    WIN32_FIND_DATAA fd;
+    if (!base[0] || !DirExists(base) || !JoinChecked(pattern, base, "*")) return;
+    HANDLE h = FindFirstFileA(pattern, &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do
+    {
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
+            strcmp(fd.cFileName, ".") == 0 || strcmp(fd.cFileName, "..") == 0) continue;
+        if (JoinChecked(sub, base, fd.cFileName) && JoinChecked(subLabel, label, fd.cFileName))
+            AddUserData(sub, subLabel);
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+}
+
+static void FindSaves(const char *game)
+{
+    char full[MAX_PATH], dir[MAX_PATH], path[MAX_PATH], *namePart;
+    g_saveCount = 0;
+    DWORD n = GetFullPathNameA(game, MAX_PATH, full, &namePart);
+    if (n == 0 || n >= MAX_PATH) lstrcpynA(full, game, MAX_PATH);
+    AddUserData(full, "Game folder");
+
+    // Vista / 7: a game under Program Files writes its saves to the user's VirtualStore copy of the folder
+    if ((GetEnv("LOCALAPPDATA", dir) || SpecialFolder(CSIDL_LOCAL_APPDATA, dir)) && full[1] == ':' && full[2] == '\\' &&
+        JoinChecked(path, dir, "VirtualStore") && JoinChecked(dir, path, full + 3))
+        AddUserData(dir, "VirtualStore");
+
+    // Legacy Collection locations (not used by the Complete Collection, but cheap to check)
+    if (GetEnv("USERPROFILE", dir))
+    {
+        if (JoinChecked(path, dir, "Saved Games\\Electronic Arts")) AddGameFolders(path, "Saved Games");
+        if (JoinChecked(path, dir, "Documents\\Electronic Arts")) AddGameFolders(path, "Documents");
+        if (JoinChecked(path, dir, "Documents\\EA Games")) AddGameFolders(path, "Documents EA Games");
+    }
+    if (SpecialFolder(CSIDL_PERSONAL, dir))   // "My Documents" on XP and older
+    {
+        if (JoinChecked(path, dir, "Electronic Arts")) AddGameFolders(path, "Documents");
+        if (JoinChecked(path, dir, "EA Games")) AddGameFolders(path, "Documents EA Games");
+    }
+}
+
+BOOL SaveBackupRoot(char *out)
+{
+    char docs[MAX_PATH];
+    if (GetEnv("SEASONS_BACKUP_ROOT", out)) return TRUE;   // testing override, as in the modern setup
+    return SpecialFolder(CSIDL_PERSONAL, docs) && JoinChecked(out, docs, SAVE_BACKUP_NAME);
+}
+
+static void PathTooLong(char *error, const char *a, const char *b)
+{
+    wsprintfA(error, "This path is too long to back up (more than %d characters):\n%.400s\\%.400s", MAX_PATH - 1, a, b);
+}
+
+// Sums the files under src (copy FALSE), or copies them to dst (copy TRUE). shown: label path for the status line.
+static BOOL CopySaves(const char *src, const char *dst, const char *shown, BOOL copy, char *error)
+{
+    char pattern[MAX_PATH], from[MAX_PATH], to[MAX_PATH], name[MAX_PATH], status[MAX_PATH + 16];
+    WIN32_FIND_DATAA fd;
+    to[0] = 0;
+    if (copy && !DirExists(dst) && !CreateDirectoryA(dst, NULL))
+    {
+        SetError(error, "Could not create the backup folder:", dst);
+        return FALSE;
+    }
+    if (!JoinChecked(pattern, src, "*"))
+    {
+        PathTooLong(error, src, "*");
+        return FALSE;
+    }
+    HANDLE h = FindFirstFileA(pattern, &fd);
+    if (h == INVALID_HANDLE_VALUE)
+    {
+        if (GetLastError() == ERROR_FILE_NOT_FOUND || GetLastError() == ERROR_NO_MORE_FILES) return TRUE;
+        SetError(error, "Could not read the saved games folder:", src);
+        return FALSE;
+    }
+    BOOL ok = TRUE;
+    do
+    {
+        if (strcmp(fd.cFileName, ".") == 0 || strcmp(fd.cFileName, "..") == 0) continue;
+        if (!JoinChecked(from, src, fd.cFileName) || !JoinChecked(name, shown, fd.cFileName))
+        {
+            PathTooLong(error, src, fd.cFileName);
+            ok = FALSE;
+        }
+        else if (copy && !JoinChecked(to, dst, fd.cFileName))
+        {
+            PathTooLong(error, dst, fd.cFileName);
+            ok = FALSE;
+        }
+        else if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+            ok = CopySaves(from, to, name, copy, error);
+        else if (!copy)
+        {
+            g_saveTotal += FindSize(&fd);
+            g_saveFiles++;
+        }
+        else
+        {
+            wsprintfA(status, "Backing up %s", name);
+            g_saveProgress((DWORD)(g_saveDone / 1024), (DWORD)(g_saveTotal / 1024) + 1, status);
+            WIN32_FIND_DATAA copied;
+            HANDLE c;
+            if (!CopyFileA(from, to, TRUE))   // keeps the date; never overwrites
+            {
+                SetError(error, "Could not back up the saved game file:", from);
+                ok = FALSE;
+            }
+            else if ((c = FindFirstFileA(to, &copied)) == INVALID_HANDLE_VALUE ||
+                     (FindClose(c), FindSize(&copied) != FindSize(&fd)))
+            {
+                wsprintfA(error, "The backup copy is incomplete:\n%s", to);
+                ok = FALSE;
+            }
+            g_saveDone += FindSize(&fd);
+        }
+    } while (ok && FindNextFileA(h, &fd));
+    FindClose(h);
+    return ok;
+}
+
+BOOL BackupSaves(const char *game, const char *reason, ProgressFn progress, char *dest, char *error)
+{
+    char root[MAX_PATH], name[MAX_PATH], path[MAX_PATH];
+    dest[0] = error[0] = 0;
+    progress(0, 1, "Looking for saved games...");
+    FindSaves(game);
+    if (g_saveCount == 0) return TRUE;
+
+    g_saveProgress = progress;
+    g_saveTotal = g_saveDone = g_saveFiles = 0;
+    for (int i = 0; i < g_saveCount; i++)
+        if (!CopySaves(g_saves[i].source, "", g_saves[i].label, FALSE, error)) return FALSE;
+
+    // My Documents\The Sims Seasons Backups, else <game>\SeasonsSetup\SaveBackups
+    if (!SaveBackupRoot(root) || !EnsureDir(root))
+    {
+        Join(root, game, SAVE_BACKUP_FALLBACK);
+        if (!EnsureDir(root))
+        {
+            SetError(error, "Could not create the backup folder:", root);
+            return FALSE;
+        }
+    }
+
+    // room for the copies, with some slack for the last cluster of each file
+    double needed = g_saveTotal + g_saveFiles * 32768.0 + 1048576.0, free = FreeBytes(root);
+    if (free >= 0 && free < needed)
+    {
+        wsprintfA(error, "Not enough disk space for the backup in:\n%s\n\nAbout %lu MB is needed, only %lu MB is free.",
+                  root, (unsigned long)(needed / 1048576) + 1, (unsigned long)(free / 1048576));
+        return FALSE;
+    }
+
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    char stamp[32];
+    wsprintfA(stamp, "%04u-%02u-%02u %02u-%02u-%02u", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+    wsprintfA(name, "%s before %.100s", stamp, reason);
+    for (int n = 2; ; n++)
+    {
+        if (!JoinChecked(path, root, name))
+        {
+            PathTooLong(error, root, name);
+            return FALSE;
+        }
+        if (GetFileAttributesA(path) == 0xFFFFFFFF) break;
+        wsprintfA(name, "%s before %.100s (%d)", stamp, reason, n);
+    }
+    if (!CreateDirectoryA(path, NULL))
+    {
+        SetError(error, "Could not create the backup folder:", path);
+        return FALSE;
+    }
+    lstrcpyA(dest, path);
+
+    for (int i = 0; i < g_saveCount; i++)
+    {
+        if (!JoinChecked(path, dest, g_saves[i].label))
+        {
+            PathTooLong(error, dest, g_saves[i].label);
+            return FALSE;
+        }
+        MakeParentDirs(path);
+        if (!CopySaves(g_saves[i].source, path, g_saves[i].label, TRUE, error)) return FALSE;
+    }
+
+    Join(path, dest, "BACKUP-INFO.txt");
+    FILE *f = fopen(path, "wt");
+    if (!f)
+    {
+        SetError(error, "Could not write the backup notes:", path);
+        return FALSE;
+    }
+    fprintf(f, "The Sims saved games, backed up by The Sims: Seasons setup on %04u-%02u-%02u %02u:%02u before %s.\n",
+            t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, reason);
+    fprintf(f, "Game folder: %s\n\n", game);
+    fprintf(f, "To restore, copy a folder back over the original location (with The Sims closed):\n");
+    for (int i = 0; i < g_saveCount; i++) fprintf(f, "  %s  <-  %s\n", g_saves[i].label, g_saves[i].source);
+    BOOL ok = fflush(f) == 0;
+    fclose(f);
+    if (!ok)
+    {
+        wsprintfA(error, "Could not write the backup notes:\n%s", path);
+        return FALSE;
+    }
+    progress(1, 1, "Saved games backed up.");
+    return TRUE;
+}
+
 // ------------------------------------------------------------------ game folder
 
 static BOOL ReadInstallPath(HKEY root, char *out)
