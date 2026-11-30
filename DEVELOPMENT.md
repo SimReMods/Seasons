@@ -16,10 +16,12 @@ VERSION            base version for development builds
 The game files in `install_files/` and the installer art in `installer_assets/` are stored with **Git LFS**. Run `git lfs install` once on a new machine before cloning.
 
 `ExpansionPack8/ExpansionPack8.far` is **not committed** (it is git-ignored): `install_files/ExpansionPack8/far/` holds
-its members as separate files, so a release only adds the files that changed. The .far holds everything of
-ExpansionPack8 - objects, animations (`.cmx.bcf`, `.cfp`), skins (`.bmf`, `.bmp`), `SeasonsCareers.iff` and the career
-pictures - and nothing else goes into `ExpansionPack8/`. Animations and skins must be in their binary forms there: the
-game reads text `.cmx` / `.skn` files only when they are loose, never from inside a .far. CI packs them with
+its members as separate .iff files, so a release only adds the objects that changed. The .far holds only the Seasons
+objects. Animations and skins (text `.cmx` / `.skn`, `.cmx.bcf`, `.cfp`, `.bmp`), `SeasonsCareers.iff` and the two
+career pictures are loose files in `install_files/ExpansionPack8/` next to `far/`, and they are installed loose next to
+the .far. They must stay loose: the game reads text `.cmx` / `.skn` files only when they are loose, and the Complete
+Collection game does not load the Seasons animations and skins from inside ExpansionPack8.far even in their binary
+forms; the careers file and its pictures are opened by their direct path. CI packs the `far/` members with
 `tools/FarPack` (FAR v1a, members in ordinal name order), checks the result with `tools/FarPack/verify_far.py` (entry count, byte-for-byte round
 trip, MD5s from `MANIFEST.txt`) and deletes `far/` before testing and packaging, so only the .far ships.
 
