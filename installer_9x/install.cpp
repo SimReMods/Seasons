@@ -211,6 +211,35 @@ BOOL IsOldWindows()
     return v.dwMajorVersion < 6 || (v.dwMajorVersion == 6 && v.dwMinorVersion <= 1);   // NT 4 ... 7
 }
 
+// seasons_autoupdater.dll checks for updates only on Windows 7 or newer (HTTPS with TLS 1.2), and only while
+// autoupdater.txt is in the game folder.
+BOOL CanAutoUpdate()
+{
+    OSVERSIONINFOA v;
+    memset(&v, 0, sizeof v);
+    v.dwOSVersionInfoSize = sizeof v;
+    if (!GetVersionExA(&v) || v.dwPlatformId != VER_PLATFORM_WIN32_NT) return FALSE;
+    return v.dwMajorVersion > 6 || (v.dwMajorVersion == 6 && v.dwMinorVersion >= 1);
+}
+
+void SetAutoUpdate(const char *game, BOOL on)
+{
+    char path[MAX_PATH];
+    Join(path, game, AUTOUPDATE_FILE);
+    if (!on)
+    {
+        DeleteFileA(path);
+        return;
+    }
+    HANDLE h = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    static const char note[] = "While this file is here, The Sims: Seasons checks for a newer version when the game starts.\r\n"
+                               "Delete it (or run Setup again) to turn that off.\r\n";
+    DWORD written;
+    WriteFile(h, note, sizeof note - 1, &written, NULL);
+    CloseHandle(h);
+}
+
 char *LoadReadme()
 {
     char path[MAX_PATH];

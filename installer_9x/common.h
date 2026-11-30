@@ -18,6 +18,7 @@
 #define STATE_DIR     "SeasonsSetup"
 #define STATE_FILE    "SeasonsSetup\\STATE9X.TXT"
 #define BACKUP_DIR    "SeasonsSetup\\backup"
+#define AUTOUPDATE_FILE "autoupdater.txt"     // opt-in for mods\seasons_autoupdater.dll (SimsModLoader)
 #define NEW_STATE     "SeasonsSetup\\state.json"   // written by the modern setup (SeasonsSetup.exe, Windows 10+)
 
 // ------------------------------------------------------------------ string list
@@ -40,6 +41,8 @@ extern List g_files;                // relative paths, backslashes
 extern DWORD *g_sizes;              // size of each file in g_files
 extern List g_sources;              // file in DATA each one is copied from (same index as g_files)
 BOOL IsOldWindows();                // Windows 95/98/ME/NT/2000/XP/Vista/7: gimex.dll loader instead of winmm.dll
+BOOL CanAutoUpdate();               // Windows 7 or newer: the update check (mods\seasons_autoupdater.dll) works
+void SetAutoUpdate(const char *game, BOOL on);   // creates / deletes AUTOUPDATE_FILE in the game folder
 BOOL LoadManifest();
 char *LoadReadme();                 // malloc'd, CRLF text (or NULL)
 

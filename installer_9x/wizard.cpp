@@ -6,7 +6,7 @@
 enum Page { P_WELCOME, P_DEST, P_MAINT, P_READY, P_REMOVE, P_PROGRESS, P_FINISH };
 
 static const int g_allControls[] = {
-    IDC_EXT_TITLE, IDC_EXT_TEXT, IDC_LAUNCH,
+    IDC_EXT_TITLE, IDC_EXT_TEXT, IDC_LAUNCH, IDC_AUTOUPDATE, IDC_AUTOUPDATE_NOTE,
     IDC_HDR_TITLE, IDC_HDR_SUB, IDC_HDR_LINE, IDC_BODY, IDC_BODY2, IDC_WARN, IDC_GROUP, IDC_DIR, IDC_DIR_INFO,
     IDC_BROWSE, IDC_OPT_UPDATE, IDC_OPT_UPDATE_DESC, IDC_OPT_REMOVE, IDC_OPT_REMOVE_DESC,
     IDC_BRAND, IDC_LINE_SHORT, IDC_LINE_FULL,
@@ -27,6 +27,7 @@ static HBITMAP g_sides[ART_SIDES], g_logo;
 static HBRUSH g_pageBrush, g_whiteBrush;
 static HFONT g_bold;
 static int g_colPx, g_bottomPx, g_headerPx;
+static int g_autoUpdate = -1;   // update check box on the Ready page: -1 = not decided yet for this game folder
 
 // ------------------------------------------------------------------ helpers
 
@@ -169,6 +170,21 @@ static void ShowPage(int page)
         Text(IDC_BODY2, text);
 
         char path[MAX_PATH];
+        BOOL canUpdate = CanAutoUpdate();
+        if (canUpdate)
+        {
+            // first install: on; reinstall: keep what the player chose last time
+            Join(path, g_game, AUTOUPDATE_FILE);
+            if (g_autoUpdate < 0) g_autoUpdate = !g_installed[0] || FileExists(path);
+        }
+        // older Windows: shown, but off and greyed out, with the reason below it (the warnings move down a line)
+        CheckDlgButton(g_wiz, IDC_AUTOUPDATE, canUpdate && g_autoUpdate > 0 ? BST_CHECKED : BST_UNCHECKED);
+        Enable(IDC_AUTOUPDATE, canUpdate);
+        Show(IDC_AUTOUPDATE, TRUE);
+        Show(IDC_AUTOUPDATE_NOTE, !canUpdate);
+        RECT wr = { 128, canUpdate ? 158 : 168, 128 + 220, 202 };
+        MapDialogRect(g_wiz, &wr);
+        MoveWindow(GetDlgItem(g_wiz, IDC_WARN), wr.left, wr.top, wr.right - wr.left, wr.bottom - wr.top, FALSE);
         warn[0] = 0;
         if (!LooksLikeSimsFolder(g_game))
             lstrcatA(warn, "Warning: This folder does not look like a Sims folder (expected Sims.exe and GameData).\n");
@@ -394,6 +410,9 @@ static void Run()
     ShowSlides(FALSE);
     ShowWindow(g_wiz, SW_SHOW);
 
+    if (ok && remove) SetAutoUpdate(g_game, FALSE);
+    else if (ok && CanAutoUpdate()) SetAutoUpdate(g_game, g_autoUpdate > 0);
+
     if (ok && remove)
         Finish(TRUE, "Uninstall Complete", PRODUCT " has been removed and the original game files were restored.\n\n"
                                            "Click Finish to close Setup.", FALSE);
@@ -472,6 +491,7 @@ static void OnNext()
         g_installed[0] = 0;
         InstalledVersion(g_game, g_installed);
         g_remove = FALSE;
+        g_autoUpdate = -1;
         Go(g_installed[0] ? P_MAINT : P_READY);
         break;
     case P_MAINT:
@@ -585,7 +605,8 @@ static BOOL CALLBACK WizardProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         HDC dc = (HDC)wp;
         SetBkColor(dc, white ? WHITE : PAGE_BG);
         SetTextColor(dc, id == IDC_WARN ? MAROON : id == IDC_BRAND ? BRAND_GRAY :
-                         id == IDC_DIR_INFO ? (g_dirWarn ? MAROON : DIM_GRAY) : RGB(0, 0, 0));
+                         id == IDC_DIR_INFO ? (g_dirWarn ? MAROON : DIM_GRAY) :
+                         id == IDC_AUTOUPDATE_NOTE ? DIM_GRAY : RGB(0, 0, 0));
         return (BOOL)(white ? g_whiteBrush : g_pageBrush);
     }
     case WM_COMMAND:
@@ -611,6 +632,9 @@ static BOOL CALLBACK WizardProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case IDC_BROWSE:
             PlayClick();
             Browse();
+            return TRUE;
+        case IDC_AUTOUPDATE:
+            g_autoUpdate = IsDlgButtonChecked(hwnd, IDC_AUTOUPDATE) == BST_CHECKED;
             return TRUE;
         case IDC_OPT_UPDATE:
         case IDC_OPT_REMOVE:

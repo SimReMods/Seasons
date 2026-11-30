@@ -41,6 +41,11 @@ public partial class SetupWindow : Window
     private bool _backupDecisionPending;
     private TaskCompletionSource<bool>? _backupDecision;
     private CheckBox? _launchBox;
+    private bool? _autoUpdate;   // update check box on the Ready page; null = not decided yet for this game folder
+
+    /// <summary>Opt-in file for mods\seasons_autoupdater.dll (SimsModLoader): it checks GitHub for a newer Seasons
+    /// release at game start only while this file is in the game folder.</summary>
+    private const string AutoUpdateFile = "autoupdater.txt";
 
     /// <summary>The game folder the user picked last (so the menu can follow it).</summary>
     public string? SelectedDir => _target;
@@ -153,6 +158,7 @@ public partial class SetupWindow : Window
                 _action = ModInstaller.GetAction(_state, _payload.Version);
                 _edition = GameEdition.IsValid(_state?.Edition) ? _state!.Edition! : GameEdition.Detect(_target);
                 _remove = false;
+                _autoUpdate = null;
                 GoTo(_state is not null ? Step.Maintenance : _payload.HasVariants ? Step.Edition : Step.Ready);
                 break;
 
@@ -461,6 +467,13 @@ public partial class SetupWindow : Window
             lines.Add("\nGame version: " + GameEdition.DisplayName(_edition));
 
         var page = Page(Para(string.Join("\n", lines)));
+
+        // first install: on; reinstall: keep what the player chose last time
+        _autoUpdate ??= _state is null || File.Exists(Path.Combine(_target!, AutoUpdateFile));
+        var autoUpdate = new CheckBox { Content = "Check for Seasons updates when The Sims starts", IsChecked = _autoUpdate };
+        autoUpdate.IsCheckedChanged += (_, _) => _autoUpdate = autoUpdate.IsChecked == true;
+        page.Children.Add(autoUpdate);
+
         var warnings = new List<string>();
         if (!SimsLocator.LooksLikeSimsFolder(_target!))
             warnings.Add("This folder does not look like a Sims folder (expected Sims.exe and GameData).");
@@ -570,6 +583,9 @@ public partial class SetupWindow : Window
         }
         catch (Exception ex) { failure = ex; }
 
+        if (failure is null)
+            SetAutoUpdate(target, !remove && _autoUpdate == true);
+
         if (failure is null && remove)
             Finish(true, "Uninstall Complete", $"{ProductName} has been removed and the original game files were restored.\n\n{backupSummary}");
         else if (failure is null)
@@ -581,6 +597,21 @@ public partial class SetupWindow : Window
                 (failure is UnauthorizedAccessException ? "\n\nTry running setup as administrator." : "") +
                 (failure is IOException ? "\n\nIf The Sims or another program is using these files, close it and try again." : "") +
                 "\n\nNothing was changed: every file was put back as it was.");
+    }
+
+    /// <summary>Creates or deletes the update check opt-in file (best effort: a failure only means no update check).</summary>
+    private static void SetAutoUpdate(string target, bool on)
+    {
+        var path = Path.Combine(target, AutoUpdateFile);
+        try
+        {
+            if (on)
+                File.WriteAllText(path, "While this file is here, The Sims: Seasons checks for a newer version when the game starts.\r\n" +
+                                        "Delete it (or run Setup again) to turn that off.\r\n");
+            else
+                File.Delete(path);
+        }
+        catch (Exception) { }
     }
 
     /// <summary>Hides the wizard and shows the small copy status box in the corner (or the other way round).</summary>

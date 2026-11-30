@@ -66,6 +66,13 @@ Each zip's `README*.txt` is shown in "More Information" for the user's edition i
 backed up and restored on uninstall. Missing zips fail a tag build and only warn on other builds. `version.txt` in
 the release zip lists the exact release URLs that were bundled.
 
+The Seasons zip also carries `mods/seasons_autoupdater.dll` (one DLL for every edition, so it is kept for each). It
+checks GitHub for a newer Seasons release at game start, but only while `autoupdater.txt` is in the game folder. Both
+setups ask on the Ready page ("Check for Seasons updates when The Sims starts"; on for a first install, the previous
+choice on a reinstall) and create or delete the file after a successful install; uninstall deletes it. The Windows 9x
+setup shows the box greyed out and off on Windows older than 7 ("Not available: this needs Windows 7 or newer."). The DLL reads the installed version from
+`SeasonsSetup\version.txt` or the `version` line of `SeasonsSetup\STATE9X.TXT`.
+
 Pushes without a tag build `VERSION-dev.<run number>` (e.g. `1.0.0-dev.57`) and upload the zip as a workflow
 artifact only. A release (`1.0.0`) counts as newer than its dev builds.
 

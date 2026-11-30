@@ -25,7 +25,9 @@ BEGIN
     CONTROL         "", IDC_HDR_LINE, "Static", SS_ETCHEDHORZ, 120, 38, 236, 2
     LTEXT           "", IDC_BODY, 128, 46, 220, 78, SS_NOPREFIX
     LTEXT           "", IDC_BODY2, 128, 46, 220, 96, SS_NOPREFIX
-    LTEXT           "", IDC_WARN, 128, 144, 220, 58, SS_NOPREFIX
+    AUTOCHECKBOX    "&Check for Seasons updates when The Sims starts", IDC_AUTOUPDATE, 128, 144, 220, 10
+    LTEXT           "Not available: this needs Windows 7 or newer.", IDC_AUTOUPDATE_NOTE, 140, 155, 208, 9, SS_NOPREFIX
+    LTEXT           "", IDC_WARN, 128, 158, 220, 44, SS_NOPREFIX
     GROUPBOX        "Destination Folder", IDC_GROUP, 128, 128, 220, 70
     LTEXT           "", IDC_DIR, 134, 141, 208, 9, SS_PATHELLIPSIS | SS_NOPREFIX
     LTEXT           "", IDC_DIR_INFO, 134, 153, 208, 18, SS_NOPREFIX

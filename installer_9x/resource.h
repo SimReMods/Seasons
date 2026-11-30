@@ -15,6 +15,8 @@
 #define IDC_EXT_TITLE       320
 #define IDC_EXT_TEXT        321
 #define IDC_LAUNCH          325
+#define IDC_AUTOUPDATE      326
+#define IDC_AUTOUPDATE_NOTE 327
 
 #define IDC_HDR_TITLE       330
 #define IDC_HDR_SUB         331
