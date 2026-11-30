@@ -46,8 +46,10 @@ Close The Sims before you install. The installer will not run while the game is 
 
 ### Good to know
 
-- **Your saved games are backed up** to `Documents\The Sims Seasons Backups\` before every install, update or
-  uninstall. These copies are only a safety net: they are never deleted or restored automatically, so you can
+- **Your saved games are backed up** to `Documents\The Sims Seasons Backups\` (`My Documents` on older Windows)
+  before every install, update or uninstall, by both setups. If Windows 98 has no My Documents folder, the
+  Windows 98/XP/7 setup puts them in `SeasonsSetup\SaveBackups` inside your game folder instead. These copies are
+  only a safety net: they are never deleted or restored automatically, so you can
   copy a save back by hand if you ever need to.
 - **Updating:** download the new release and run its `SeasonsSetup.exe`. It updates your existing installation.
 - **Repairing:** if something seems broken, run `SeasonsSetup.exe` again, click **Reinstall** (or **Upgrade**) and
