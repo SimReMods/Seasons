@@ -7,6 +7,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Classic.CommonControls.Dialogs;
 using SeasonsInstaller.Services;
 
 namespace SeasonsInstaller;
@@ -46,6 +47,8 @@ public partial class SetupWindow : Window
     /// <summary>Opt-in file for mods\seasons_autoupdater.dll (SimsModLoader): it checks GitHub for a newer Seasons
     /// release at game start only while this file is in the game folder.</summary>
     private const string AutoUpdateFile = "autoupdater.txt";
+    private const string ManualInstallWarning =
+        "Seasons seems to have been copied in by hand. Remove can't bring back the original game files unless you kept your own backup.";
 
     /// <summary>The game folder the user picked last (so the menu can follow it).</summary>
     public string? SelectedDir => _target;
@@ -154,6 +157,11 @@ public partial class SetupWindow : Window
 
             case Step.ChooseGame:
                 if (_target is null) return;
+                if (ModInstaller.HasOldSetupInstall(_target))
+                {
+                    await ShowMessageAsync(ModInstaller.OldSetupMessage);
+                    return;
+                }
                 try { _state = ModInstaller.ReadState(_target); }
                 catch (Exception ex)
                 {
@@ -186,7 +194,7 @@ public partial class SetupWindow : Window
             case Step.ConfirmRemove:
                 if (SimsLocator.IsGameRunning())
                 {
-                    SetError("The Sims is running. Please close the game, then click " + NextButton.Content + " again.");
+                    await ShowMessageAsync("The Sims is running. Please close the game, then click " + NextButton.Content + " again.");
                     return;
                 }
                 _history.Push(_step);
@@ -256,7 +264,8 @@ public partial class SetupWindow : Window
 
     private void SetError(string message)
     {
-        var panel = _host.Content as Panel;
+        var scroll = _host.Content as ScrollViewer;
+        var panel = (scroll?.Content ?? _host.Content) as Panel;
         if (panel is DockPanel dock) panel = dock.Children.OfType<StackPanel>().LastOrDefault();
         if (panel is not null)
         {
@@ -266,6 +275,7 @@ public partial class SetupWindow : Window
                 Tag = "error", Text = message, TextWrapping = TextWrapping.Wrap,
                 Foreground = Brushes.Firebrick, Margin = new Thickness(0, 6, 0, 0),
             });
+            if (scroll is not null) Dispatcher.UIThread.Post(scroll.ScrollToEnd, DispatcherPriority.Background);
         }
     }
 
@@ -484,13 +494,22 @@ public partial class SetupWindow : Window
             warnings.Add("This folder does not look like a Sims folder (expected Sims.exe and GameData).");
         if (!Directory.Exists(Path.Combine(_target!, "ExpansionPack7")))
             warnings.Add("The Sims: Makin' Magic (ExpansionPack7) was not found. Seasons is meant to be installed on top of the complete game with all expansion packs.");
+        // the game itself ends at ExpansionPack7: ExpansionPack8 without a setup record means Seasons was copied in by hand
+        if (_state is null && Directory.Exists(Path.Combine(_target!, "ExpansionPack8")))
+            warnings.Add(ManualInstallWarning);
         if (VersionUtil.IsPreRelease(_payload.Version))
             warnings.Add($"This is a beta version ({_payload.Version}). There might be bugs.");
         foreach (var w in warnings)
             page.Children.Add(new TextBlock { Text = "Warning: " + w, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Maroon });
 
         page.Children.Add(Para($"Click {verb} to begin, or Back to change your choices."));
-        SetInterior($"Ready to {verb}", "The wizard is ready to begin.", page);
+        // several warnings plus a long game path can be taller than the page: scroll instead of cutting them off
+        SetInterior($"Ready to {verb}", "The wizard is ready to begin.", new ScrollViewer
+        {
+            Content = page,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+        });
         NextButton.Content = verb;
 
         var needed = ModInstaller.BytesNeeded(_payload, _state, _edition) + 32L * 1024 * 1024;
@@ -763,39 +782,14 @@ public partial class SetupWindow : Window
         return result.Count > 0 ? result[0].TryGetLocalPath() : null;
     }
 
-    /// <summary>Modal Yes/No message box (No is the default button).</summary>
-    private Task<bool> AskYesNoAsync(string message)
-    {
-        var dialog = new Window
-        {
-            Title = "The Sims: Seasons Setup",
-            Icon = Icon,
-            SizeToContent = SizeToContent.WidthAndHeight,
-            CanResize = false,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-        };
-        var yes = new Button { Content = "Yes", Width = 80, Height = 24 };
-        var no = new Button { Content = "No", Width = 80, Height = 24, IsDefault = true, IsCancel = true };
-        yes.Click += (_, _) => dialog.Close(true);
-        no.Click += (_, _) => dialog.Close(false);
-        dialog.Content = new StackPanel
-        {
-            Margin = new Thickness(16),
-            Spacing = 16,
-            Children =
-            {
-                new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 380 },
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center,
-                    Children = { yes, no },
-                },
-            },
-        };
-        dialog.Opened += (_, _) => no.Focus();
-        return dialog.ShowDialog<bool>(this);
-    }
+    /// <summary>Classic Yes/No message box with a warning icon. TRUE = Yes.</summary>
+    private async Task<bool> AskYesNoAsync(string message) =>
+        await MessageBox.ShowDialog(this, message, ProductName + " Setup", MessageBoxButtons.YesNo, MessageBoxIcon.Warning)
+        == MessageBoxResult.Yes;
+
+    /// <summary>Classic message box with an OK button and a warning icon.</summary>
+    private Task ShowMessageAsync(string message) =>
+        MessageBox.ShowDialog(this, message, ProductName + " Setup", MessageBoxButtons.Ok, MessageBoxIcon.Warning);
 
     private static InstallState? SafeReadState(string dir)
     {

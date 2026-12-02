@@ -278,6 +278,24 @@ def saves(r, exe):
     r.cli(setup, "backup", game, env=env)
     r.check("second backup gets its own folder", len(os.listdir(backups)) == 2)
 
+def old_setup(r, exe):
+    print("== folder with an install by the Windows 98 / XP / 7 setup is refused")
+    pkg = os.path.join(r.work, "ofiles")
+    write(f"{pkg}/GameData/a.iff", "SEASONS a")
+    setup = r.build(exe, "setup_old", pkg, "1.0.0")
+    for marker in ("STATE9X.TXT", "JOURNAL9X.TXT"):
+        game = os.path.join(r.work, "game_9x_" + marker.split(".")[0].lower())
+        write(f"{game}/Sims.exe", "MZ")
+        write(f"{game}/GameData/a.iff", "SEASONS a from the 9x setup")
+        write(f"{game}/{STATE}/{marker}", "version 0.9\nF GameData\\a.iff\nB GameData\\a.iff\n")
+        write(f"{game}/{STATE}/backup/GameData/a.iff", "ORIGINAL a")
+        before = snapshot(game, include_state=True)
+        out = r.cli(setup, "install", game, expect=1)
+        r.check(f"{marker}: install refused with a message", "SETUP9X.EXE" in out)
+        r.cli(setup, "uninstall", game, expect=1)
+        after = snapshot(game, include_state=True)
+        r.check(f"{marker}: game folder and 9x backups untouched", after == before, diff(before, after))
+
 def real(r, exe, files, docs):
     print("== real package install / uninstall")
     exe_real = r.build(exe, "setup_real", files, "9.9.9", docs)
@@ -307,6 +325,7 @@ def main():
         versions(r, os.path.abspath(a.exe))
         editions(r, os.path.abspath(a.exe))
         saves(r, os.path.abspath(a.exe))
+        old_setup(r, os.path.abspath(a.exe))
         if a.real:
             real(r, os.path.abspath(a.exe), a.real, a.docs)
     finally:

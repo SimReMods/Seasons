@@ -77,12 +77,7 @@ static void UpdateDest()
     text[0] = 0;
     if (g_game[0])
     {
-        if (HasNewSetupInstall(g_game))
-        {
-            lstrcpyA(text, "Seasons was installed here by the newer setup (SeasonsSetup.exe).");
-            g_dirWarn = TRUE;
-        }
-        else if (!FindGameExe(g_game, exe) || (Join(path, g_game, "GameData"), !DirExists(path)))
+        if (!FindGameExe(g_game, exe) || (Join(path, g_game, "GameData"), !DirExists(path)))
         {
             lstrcpyA(text, "This folder does not look like a Sims folder.");
             g_dirWarn = TRUE;
@@ -195,6 +190,11 @@ static void ShowPage(int page)
         if (!DirExists(path))
             lstrcatA(warn, "Warning: The Sims: Makin' Magic (ExpansionPack7) was not found. Seasons is meant to be installed "
                            "on top of the complete game with all expansion packs.\n");
+        // the game itself ends at ExpansionPack7: ExpansionPack8 without a setup record means Seasons was copied in by hand
+        Join(path, g_game, "ExpansionPack8");
+        if (!g_installed[0] && DirExists(path))
+            lstrcatA(warn, "Warning: Seasons seems to have been copied in by hand. Remove can't bring back the original "
+                           "game files unless you kept your own backup.\n");
         if (strchr(g_version, '-'))
             wsprintfA(warn + lstrlenA(warn), "Warning: This is a beta version (%s). There might be bugs.\n", g_version);
         double needed = BytesNeeded() + 32.0 * 1024 * 1024, free = FreeBytes(g_game);

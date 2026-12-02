@@ -30,6 +30,23 @@ public static class ModInstaller
 
     public static bool HasPendingOperation(string game) => File.Exists(JournalPath(game));
 
+    /// <summary>
+    /// The Windows 98 / XP / 7 setup (SETUP9X.EXE) installed Seasons here (or was interrupted doing so). It keeps its
+    /// originals in the same SeasonsSetup\backup folder, so this setup must not touch the folder until that install
+    /// has been removed with the setup that made it.
+    /// </summary>
+    public static bool HasOldSetupInstall(string game) =>
+        File.Exists(Path.Combine(StateDir(game), "STATE9X.TXT")) || File.Exists(Path.Combine(StateDir(game), "JOURNAL9X.TXT"));
+
+    public const string OldSetupMessage =
+        "Seasons was installed in this folder by the Windows 98 / XP / 7 setup (SETUP9X.EXE).\n" +
+        "Please remove it with that setup first, then run this setup again.";
+
+    private static void RefuseOldSetupInstall(string game)
+    {
+        if (HasOldSetupInstall(game)) throw new InvalidOperationException(OldSetupMessage);
+    }
+
     public static InstallAction GetAction(InstallState? state, string newVersion)
     {
         if (state is null) return InstallAction.Install;
@@ -48,6 +65,7 @@ public static class ModInstaller
     public static void Apply(Payload payload, string game, string? edition, IProgress<InstallProgress> progress, CancellationToken ct)
     {
         game = Path.GetFullPath(game);
+        RefuseOldSetupInstall(game);
         Recover(game);
 
         var state = ReadState(game);
@@ -78,6 +96,8 @@ public static class ModInstaller
 
                 if (oldOwned.TryGetValue(f.Path, out var old))
                 {
+                    // reading every unchanged file takes a while on a reinstall / upgrade: show which one
+                    progress.Report(new((double)done / total, "Checking " + f.Path));
                     if (SameContent(old, f) && FileMatches(dest, f))
                         continue;
                     txn.SaveOld(f.Path);
@@ -130,6 +150,7 @@ public static class ModInstaller
     public static bool Uninstall(string game, IProgress<InstallProgress> progress, CancellationToken ct)
     {
         game = Path.GetFullPath(game);
+        RefuseOldSetupInstall(game);
         Recover(game);
         var state = ReadState(game);
         if (state is null) return false;
