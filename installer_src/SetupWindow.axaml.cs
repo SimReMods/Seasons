@@ -136,7 +136,12 @@ public partial class SetupWindow : Window
     {
         if (_backupDecisionPending)
         {
-            _backupDecision?.TrySetResult(true);
+            NextButton.IsEnabled = CancelButton.IsEnabled = false;
+            var sure = await AskYesNoAsync("Your saved games will NOT be backed up.\n\n" +
+                                           "Please back them up yourself before clicking Yes.\n\n" +
+                                           "Continue without a backup?");
+            NextButton.IsEnabled = CancelButton.IsEnabled = true;
+            if (sure) _backupDecision?.TrySetResult(true);
             return;
         }
         if (_running) return;
@@ -152,7 +157,7 @@ public partial class SetupWindow : Window
                 try { _state = ModInstaller.ReadState(_target); }
                 catch (Exception ex)
                 {
-                    SetError($"{ModInstaller.StateDir(_target)}\\state.json could not be read:\n{ex.Message}");
+                    SetError($"{ModInstaller.StateDir(_target)}\\state.json could not be read:\n{ErrorText.Describe(ex)}");
                     return;
                 }
                 _action = ModInstaller.GetAction(_state, _payload.Version);
@@ -552,7 +557,8 @@ public partial class SetupWindow : Window
         catch (Exception ex)
         {
             ShowCopyBox(false);   // ask in the wizard
-            phase.Text = "Your saved games could not be backed up:\n" + ex.Message + "\n\nContinue WITHOUT a backup?";
+            phase.Text = "Your saved games could not be backed up:\n" + ErrorText.Describe(ex) + "\n\nContinue WITHOUT a backup?";
+            phase.Foreground = Brushes.Red;
             NextButton.Content = "Continue";
             NextButton.IsEnabled = true;
             CancelButton.IsEnabled = true;
@@ -593,7 +599,7 @@ public partial class SetupWindow : Window
                 $"{ProductName} {_payload.Version} has been installed.\n\n{backupSummary}\n\n" +
                 "Replaced game files were backed up to:\n" + ModInstaller.StateDir(target), offerLaunch: true);
         else
-            Finish(false, remove ? "Uninstall Failed" : "Setup Failed", failure.Message +
+            Finish(false, remove ? "Uninstall Failed" : "Setup Failed", ErrorText.Describe(failure) +
                 (failure is UnauthorizedAccessException ? "\n\nTry running setup as administrator." : "") +
                 (failure is IOException ? "\n\nIf The Sims or another program is using these files, close it and try again." : "") +
                 "\n\nNothing was changed: every file was put back as it was.");

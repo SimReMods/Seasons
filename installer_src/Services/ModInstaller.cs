@@ -187,14 +187,17 @@ public static class ModInstaller
     private static void SafeDelete(string path)
     {
         if (!File.Exists(path)) return;
-        File.SetAttributes(path, FileAttributes.Normal);
-        File.Delete(path);
+        ErrorText.WithPath(path, () =>
+        {
+            File.SetAttributes(path, FileAttributes.Normal);
+            File.Delete(path);
+        });
     }
 
     private static void SafeMove(string from, string to)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-        File.Move(from, to, overwrite: false);
+        ErrorText.WithPath(from, () => File.Move(from, to, overwrite: false));
     }
 
     private static void DeleteTree(string dir)
@@ -311,7 +314,7 @@ public static class ModInstaller
                 if (!string.Equals(hash, f.Sha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("The installer package is damaged (checksum mismatch for " + f.Path + ").");
             }
-            File.Move(tmp, dest, overwrite: false);
+            ErrorText.WithPath(dest, () => File.Move(tmp, dest, overwrite: false));
         }
 
         public void Commit(InstallState? newState, string? readme)

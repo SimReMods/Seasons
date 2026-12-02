@@ -76,7 +76,7 @@ internal static class Cli
         }
         catch (Exception ex)
         {
-            return Fail(ex.GetType().Name + ": " + ex.Message);
+            return Fail(ex.GetType().Name + ": " + ErrorText.Describe(ex));
         }
     }
 

@@ -92,7 +92,7 @@ public sealed class Payload : IDisposable
         }
         catch (Exception ex)
         {
-            error = "The installer package is damaged: " + ex.Message;
+            error = "The installer package is damaged: " + ErrorText.Describe(ex);
         }
         return null;
     }

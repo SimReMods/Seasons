@@ -86,7 +86,7 @@ public static class SimsLocator
         }
         catch (Exception ex)
         {
-            error = ex.Message;
+            error = ErrorText.Describe(ex);
             return false;
         }
     }

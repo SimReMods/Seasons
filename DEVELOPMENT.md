@@ -150,8 +150,11 @@ Built with Open Watcom 2.0 and Python 3 (CI installs Open Watcom with `open-watc
   (More Information). Paths must be ASCII.
 - Setup finds the game via `HKLM\SOFTWARE\Maxis\The Sims\InstallPath` (or Browse), moves every original file it
   replaces to `<game>\SeasonsSetup\backup` and lists what it did in `<game>\SeasonsSetup\STATE9X.TXT`; Uninstall
-  deletes the installed files, puts the originals back and removes the folders it created. There is no rollback (a
-  failed install is recorded so it can be finished or removed). It refuses folders where the
+  deletes the installed files, puts the originals back and removes the folders it created. Like the modern setup,
+  every change is first written to `SeasonsSetup\JOURNAL9X.TXT` and replaced / deleted files are moved to
+  `SeasonsSetup\txn`: a failed install or uninstall is undone right away, one interrupted by a crash or power cut is
+  undone the next time Setup installs or uninstalls. A file already in `SeasonsSetup\backup` is never overwritten
+  (it is the original). It refuses folders where the
   modern setup installed Seasons (`SeasonsSetup\state.json`).
 - Saved games backup (`BackupSaves` in `install.cpp`, same as `SaveBackup.cs`): before every install / upgrade /
   repair / uninstall, every non-empty `UserData*` folder is copied to

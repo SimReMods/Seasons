@@ -64,6 +64,7 @@ BOOL HasNewSetupInstall(const char *game);
 typedef void (*ProgressFn)(DWORD done, DWORD total, const char *text);
 BOOL Install(const char *game, ProgressFn progress, char *error);    // error: 1024 chars
 BOOL Uninstall(const char *game, ProgressFn progress, char *error);
+extern BOOL g_undoFailed;           // after a failed Install / Uninstall: not every change could be undone yet
 double BytesNeeded();
 double FreeBytes(const char *dir);
 

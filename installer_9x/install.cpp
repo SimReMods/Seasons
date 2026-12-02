@@ -72,6 +72,18 @@ void Join(char *out, const char *a, const char *b)
     if (lstrlenA(out) + lstrlenA(b) < MAX_PATH) lstrcatA(out, b);
 }
 
+// Join, but reports a result longer than MAX_PATH instead of cutting it off.
+static BOOL JoinChecked(char *out, const char *a, const char *b)
+{
+    if (lstrlenA(a) + 1 + lstrlenA(b) >= MAX_PATH)
+    {
+        out[0] = 0;
+        return FALSE;
+    }
+    Join(out, a, b);
+    return TRUE;
+}
+
 BOOL FileExists(const char *path)
 {
     DWORD a = GetFileAttributesA(path);
@@ -342,7 +354,7 @@ BOOL HasNewSetupInstall(const char *game)
     return game[0] && FileExists(path);
 }
 
-// ------------------------------------------------------------------ install / uninstall
+// ------------------------------------------------------------------ errors
 
 static void SetError(char *error, const char *what, const char *path)
 {
@@ -351,59 +363,305 @@ static void SetError(char *error, const char *what, const char *path)
     wsprintfA(error, "%s\n%s\n\n%s", what, path, err);
 }
 
-static void RestoreBackup(const char *game, const char *rel)
+// ------------------------------------------------------------------ transaction
+//
+// Like the journal of the modern setup: every change Install / Uninstall makes to the game folder is first written
+// to SeasonsSetup\JOURNAL9X.TXT (flushed to disk), so it can be undone - right away when something fails, or the next
+// time Install / Uninstall runs after a crash or power cut. A file that is replaced or deleted is moved to
+// SeasonsSetup\txn first and only thrown away once everything worked.
+//   S <rel>        game\rel was moved to txn\rel      undo: put it back
+//   C <rel>        game\rel was copied to txn\rel     undo: put the copy back
+//   N <rel>        game\rel did not exist             undo: delete it
+//   M <a>\t<b>     game\a was moved to game\b         undo: move it back
+//   D <rel>        the folder game\rel was created    undo: remove it when empty
+
+#define JOURNAL_FILE "SeasonsSetup\\JOURNAL9X.TXT"
+#define TXN_DIR      "SeasonsSetup\\txn"
+
+BOOL g_undoFailed;                       // the last failed Install / Uninstall could not put every file back
+static HANDLE g_journal = INVALID_HANDLE_VALUE;
+static const char *g_txnGame;
+static List g_touched;                   // files already set aside (or noted as new) in this run
+
+static void RemoveTree(const char *dir)
 {
-    char bak[MAX_PATH], dest[MAX_PATH], relBak[MAX_PATH];
-    Join(relBak, BACKUP_DIR, rel);
-    Join(bak, game, relBak);
-    Join(dest, game, rel);
-    if (FileExists(bak) && !FileExists(dest)) MoveFileA(bak, dest);
+    char pattern[MAX_PATH], sub[MAX_PATH];
+    WIN32_FIND_DATAA fd;
+    Join(pattern, dir, "*");
+    HANDLE h = FindFirstFileA(pattern, &fd);
+    if (h != INVALID_HANDLE_VALUE)
+    {
+        do
+        {
+            if (strcmp(fd.cFileName, ".") == 0 || strcmp(fd.cFileName, "..") == 0) continue;
+            Join(sub, dir, fd.cFileName);
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) RemoveTree(sub);
+            else DeleteAny(sub);
+        } while (FindNextFileA(h, &fd));
+        FindClose(h);
+    }
+    RemoveDirectoryA(dir);
 }
+
+static BOOL TooLong(char *error, const char *a, const char *b)
+{
+    wsprintfA(error, "This path is too long for Windows:\n%.400s\\%.400s", a, b);
+    return FALSE;
+}
+
+static BOOL GamePath(char *out, const char *rel, char *error)
+{
+    return JoinChecked(out, g_txnGame, rel) || TooLong(error, g_txnGame, rel);
+}
+
+static BOOL JournalWrite(char op, const char *a, const char *b, char *error)
+{
+    char line[2 * MAX_PATH + 8];
+    if (b) wsprintfA(line, "%c %s\t%s\r\n", op, a, b);
+    else wsprintfA(line, "%c %s\r\n", op, a);
+    DWORD written, len = lstrlenA(line);
+    if (WriteFile(g_journal, line, len, &written, NULL) && written == len && FlushFileBuffers(g_journal)) return TRUE;
+    char path[MAX_PATH];
+    Join(path, g_txnGame, JOURNAL_FILE);
+    SetError(error, "Could not write the setup journal:", path);
+    return FALSE;
+}
+
+static BOOL TxnBegin(const char *game, char *error)
+{
+    char path[MAX_PATH];
+    g_txnGame = game;
+    ListFree(&g_touched);
+    Join(path, game, TXN_DIR);
+    RemoveTree(path);                    // left over when an earlier run could not clean up
+    Join(path, game, JOURNAL_FILE);
+    MakeParentDirs(path);
+    g_journal = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (g_journal != INVALID_HANDLE_VALUE) return TRUE;
+    SetError(error, "Could not create the setup journal:", path);
+    return FALSE;
+}
+
+// Before game\rel is replaced or deleted: keeps what is there now (once per run). Afterwards game\rel is gone,
+// unless copy is set (for the state file, so Setup still sees the install after a crash).
+static BOOL TxnSave(const char *rel, BOOL copy, char *error)
+{
+    char path[MAX_PATH], saved[MAX_PATH], tmp[MAX_PATH], relSaved[MAX_PATH];
+    if (ListFind(&g_touched, rel) >= 0) return TRUE;
+    if (!GamePath(path, rel, error)) return FALSE;
+    if (!FileExists(path))
+    {
+        if (!JournalWrite('N', rel, NULL, error)) return FALSE;
+    }
+    else
+    {
+        if (!JoinChecked(relSaved, TXN_DIR, rel)) return TooLong(error, TXN_DIR, rel);
+        if (!GamePath(saved, relSaved, error)) return FALSE;
+        if (!JournalWrite(copy ? 'C' : 'S', rel, NULL, error)) return FALSE;
+        MakeParentDirs(saved);
+        lstrcpyA(tmp, saved);
+        lstrcatA(tmp, ".tmp");           // a half-written copy is never taken for the saved file
+        if (!(copy ? CopyFileA(path, tmp, FALSE) && MoveFileA(tmp, saved) : MoveFileA(path, saved)))
+        {
+            SetError(error, copy ? "Could not make a safety copy of the file:" : "Could not move the file:", path);
+            return FALSE;
+        }
+    }
+    ListAdd(&g_touched, rel);
+    return TRUE;
+}
+
+// Moves game\from to game\to (whatever is at game\to is set aside first).
+static BOOL TxnMove(const char *from, const char *to, const char *what, char *error)
+{
+    char a[MAX_PATH], b[MAX_PATH];
+    if (!GamePath(a, from, error) || !GamePath(b, to, error) || !TxnSave(to, FALSE, error)) return FALSE;
+    if (!JournalWrite('M', from, to, error)) return FALSE;
+    MakeParentDirs(b);
+    if (MoveFileA(a, b)) return TRUE;
+    SetError(error, what, a);
+    return FALSE;
+}
+
+// MakeDirs, noting each folder it creates.
+static BOOL TxnMakeDirs(const char *rel, List *created, char *error)
+{
+    char part[MAX_PATH], full[MAX_PATH];
+    for (int i = 0; rel[i]; i++)
+    {
+        if (rel[i] != '\\' || i == 0) continue;
+        lstrcpynA(part, rel, i + 1);
+        if (!GamePath(full, part, error)) return FALSE;
+        if (DirExists(full)) continue;
+        if (!JournalWrite('D', part, NULL, error)) return FALSE;
+        if (!CreateDirectoryA(full, NULL))
+        {
+            SetError(error, "Could not create the folder:", full);
+            return FALSE;
+        }
+        ListAddUnique(created, part);
+    }
+    return TRUE;
+}
+
+// Undoes the journal, newest change first. Stops at the first change it cannot undo and keeps the journal, so the
+// next run tries again (every step can safely be repeated). TRUE = the game folder is back as it was.
+static BOOL Rollback(const char *game)
+{
+    char path[MAX_PATH], line[2 * MAX_PATH + 8], a[MAX_PATH], b[MAX_PATH], relSaved[MAX_PATH];
+    List lines = { 0 };
+    BOOL ok = TRUE;
+    if (g_journal != INVALID_HANDLE_VALUE)
+    {
+        CloseHandle(g_journal);
+        g_journal = INVALID_HANDLE_VALUE;
+    }
+    Join(path, game, JOURNAL_FILE);
+    FILE *f = fopen(path, "rt");
+    if (f)
+    {
+        while (fgets(line, sizeof line, f))
+        {
+            TrimLine(line);
+            if (line[0] && line[1] == ' ') ListAdd(&lines, line);
+        }
+        fclose(f);
+    }
+    for (int i = lines.n - 1; i >= 0 && ok; i--)
+    {
+        char *rel = lines.v[i] + 2, *to = strchr(rel, '\t');
+        if (to) *to++ = 0;
+        if (!JoinChecked(a, game, rel)) continue;
+        switch (lines.v[i][0])
+        {
+        case 'S':
+        case 'C':
+            Join(relSaved, TXN_DIR, rel);
+            if (!JoinChecked(b, game, relSaved) || !FileExists(b)) break;
+            DeleteAny(a);
+            MakeParentDirs(a);
+            ok = MoveFileA(b, a);
+            break;
+        case 'N':
+            DeleteAny(a);
+            ok = !FileExists(a);
+            break;
+        case 'M':
+            if (!to || !JoinChecked(b, game, to) || !FileExists(b) || FileExists(a)) break;
+            MakeParentDirs(a);
+            ok = MoveFileA(b, a);
+            break;
+        case 'D':
+            RemoveDirectoryA(a);         // only when empty
+            break;
+        }
+    }
+    ListFree(&lines);
+    if (ok)
+    {
+        DeleteAny(path);
+        ok = !FileExists(path);
+    }
+    if (ok)
+    {
+        Join(path, game, TXN_DIR);
+        RemoveTree(path);
+        Join(path, game, STATE_DIR);
+        RemoveEmptyDirs(path);           // a first install that failed leaves nothing behind
+    }
+    return ok;
+}
+
+// Everything worked: drop the journal (from here on nothing is undone) and what was set aside.
+static BOOL TxnCommit(char *error)
+{
+    char path[MAX_PATH];
+    CloseHandle(g_journal);
+    g_journal = INVALID_HANDLE_VALUE;
+    Join(path, g_txnGame, JOURNAL_FILE);
+    DeleteAny(path);
+    if (FileExists(path))
+    {
+        SetError(error, "Could not finish the setup journal:", path);
+        return FALSE;
+    }
+    Join(path, g_txnGame, TXN_DIR);
+    RemoveTree(path);
+    ListFree(&g_touched);
+    return TRUE;
+}
+
+// After a failed step: puts the game folder back as it was before this run.
+static void TxnAbort()
+{
+    g_undoFailed = !Rollback(g_txnGame);
+    ListFree(&g_touched);
+}
+
+// An earlier run stopped half way (crash, power cut): undo it before anything else.
+static BOOL Recover(const char *game, char *error)
+{
+    char path[MAX_PATH];
+    Join(path, game, JOURNAL_FILE);
+    if (!FileExists(path) || Rollback(game)) return TRUE;
+    g_undoFailed = TRUE;
+    wsprintfA(error, "An earlier run of Setup was interrupted, and the game files it changed could not all be put "
+                     "back yet:\n%s", game);
+    return FALSE;
+}
+
+// ------------------------------------------------------------------ install / uninstall
 
 #define GIMEX       "gimex.dll"
 #define GIMEX_ORIG  "gimex_orig.dll"
 #define WINMM       "winmm.dll"
 
-// Puts the game's gimex.dll back once the gimex loader is gone (uninstall, or the loader left the package).
-static void UndoGimexRename(const char *game, State *s)
+// Puts the original of rel back from SeasonsSetup\backup (rel itself must be gone already).
+static BOOL RestoreBackup(const char *rel, char *error)
 {
-    char orig[MAX_PATH], gimex[MAX_PATH];
-    if (!s->gimexRenamed) return;
-    Join(orig, game, GIMEX_ORIG);
-    Join(gimex, game, GIMEX);
-    if (FileExists(orig) && !FileExists(gimex)) MoveFileA(orig, gimex);
-    s->gimexRenamed = FALSE;
+    char relBak[MAX_PATH], bak[MAX_PATH], dest[MAX_PATH];
+    if (!JoinChecked(relBak, BACKUP_DIR, rel)) return TooLong(error, BACKUP_DIR, rel);
+    if (!GamePath(bak, relBak, error) || !GamePath(dest, rel, error)) return FALSE;
+    if (!FileExists(bak) || FileExists(dest)) return TRUE;
+    return TxnMove(relBak, rel, "Could not restore the original file:", error);
 }
 
-BOOL Install(const char *game, ProgressFn progress, char *error)
+// Puts the game's gimex.dll back once the gimex loader is gone (uninstall, or the loader left the package).
+static BOOL UndoGimexRename(const char *game, State *s, char *error)
 {
-    State s;
-    if (!LoadState(game, &s)) memset(&s, 0, sizeof s);
-    lstrcpynA(s.version, g_version, sizeof s.version);
+    char orig[MAX_PATH], gimex[MAX_PATH];
+    if (!s->gimexRenamed) return TRUE;
+    Join(orig, game, GIMEX_ORIG);
+    Join(gimex, game, GIMEX);
+    if (FileExists(orig) && !FileExists(gimex) &&
+        !TxnMove(GIMEX_ORIG, GIMEX, "Could not rename " GIMEX_ORIG " back to " GIMEX ":", error))
+        return FALSE;
+    s->gimexRenamed = FALSE;
+    return TRUE;
+}
 
+static BOOL InstallSteps(const char *game, State *s, ProgressFn progress, char *error)
+{
     char src[MAX_PATH], dest[MAX_PATH], bak[MAX_PATH], relBak[MAX_PATH];
-    BOOL ok = TRUE;
-    error[0] = 0;
 
     // files of the installed version that this version no longer has
-    for (int i = s.files.n - 1; i >= 0; i--)
+    for (int i = s->files.n - 1; i >= 0; i--)
     {
-        if (ListFind(&g_files, s.files.v[i]) >= 0) continue;
-        Join(dest, game, s.files.v[i]);
-        DeleteAny(dest);
-        int b = ListFind(&s.backups, s.files.v[i]);
+        if (ListFind(&g_files, s->files.v[i]) >= 0) continue;
+        if (!TxnSave(s->files.v[i], FALSE, error)) return FALSE;
+        int b = ListFind(&s->backups, s->files.v[i]);
         if (b >= 0)
         {
-            RestoreBackup(game, s.files.v[i]);
-            ListRemove(&s.backups, b);
+            if (!RestoreBackup(s->files.v[i], error)) return FALSE;
+            ListRemove(&s->backups, b);
         }
-        ListRemove(&s.files, i);
+        ListRemove(&s->files, i);
     }
-    if (ListFind(&g_files, GIMEX) < 0) UndoGimexRename(game, &s);
+    if (ListFind(&g_files, GIMEX) < 0 && !UndoGimexRename(game, s, error)) return FALSE;
 
     // gimex.dll mod loader (old Windows): the game's own gimex.dll is renamed to gimex_orig.dll, which the loader
     // passes everything on to, and winmm.dll (the other loader, which keeps the game from starting on XP) is put aside.
-    if (ListFind(&g_files, GIMEX) >= 0 && ListFind(&s.files, GIMEX) < 0)
+    if (ListFind(&g_files, GIMEX) >= 0 && ListFind(&s->files, GIMEX) < 0)
     {
         char gimex[MAX_PATH], orig[MAX_PATH];
         Join(gimex, game, GIMEX);
@@ -414,83 +672,85 @@ BOOL Install(const char *game, ProgressFn progress, char *error)
             {
                 wsprintfA(error, "The game folder has no " GIMEX ", which the mod loader for this version of Windows "
                                  "needs:\n%s\n\nPlease check that this is a complete The Sims folder.", gimex);
-                StateFree(&s);
                 return FALSE;
             }
-            if (!MoveFileA(gimex, orig))
-            {
-                SetError(error, "Could not rename the game's " GIMEX " to " GIMEX_ORIG ":", gimex);
-                SaveState(game, &s);
-                StateFree(&s);
+            if (!TxnMove(GIMEX, GIMEX_ORIG, "Could not rename the game's " GIMEX " to " GIMEX_ORIG ":", error))
                 return FALSE;
-            }
-            s.gimexRenamed = TRUE;
+            s->gimexRenamed = TRUE;
         }
     }
-    if (ListFind(&g_files, GIMEX) >= 0 && ListFind(&s.files, WINMM) < 0 && ListFind(&s.backups, WINMM) < 0)
+    if (ListFind(&g_files, GIMEX) >= 0 && ListFind(&s->files, WINMM) < 0 && ListFind(&s->backups, WINMM) < 0)
     {
         Join(dest, game, WINMM);
         if (FileExists(dest))
         {
             Join(relBak, BACKUP_DIR, WINMM);
             Join(bak, game, relBak);
-            MakeParentDirs(bak);
-            if (!MoveReplace(dest, bak))
-            {
-                SetError(error, "Could not move " WINMM " aside (the game does not start with it on this Windows):", dest);
-                SaveState(game, &s);
-                StateFree(&s);
+            if (FileExists(bak) ? !TxnSave(WINMM, FALSE, error)   // an older backup is the original: keep it
+                                : !TxnMove(WINMM, relBak, "Could not move " WINMM " aside (the game does not start "
+                                                          "with it on this Windows):", error))
                 return FALSE;
-            }
-            ListAdd(&s.backups, WINMM);
-            SaveState(game, &s);
+            ListAdd(&s->backups, WINMM);
         }
     }
 
     DWORD total = (DWORD)(BytesNeeded() / 1024) + 1, done = 0;
-    for (int i = 0; i < g_files.n && ok; i++)
+    for (int i = 0; i < g_files.n; i++)
     {
         const char *rel = g_files.v[i];
         Join(src, g_data, g_sources.v[i]);
-        Join(dest, game, rel);
+        if (!GamePath(dest, rel, error)) return FALSE;
         progress(done, total, dest);
 
-        // keep the original game file the first time we replace it
-        if (FileExists(dest) && ListFind(&s.files, rel) < 0 && ListFind(&s.backups, rel) < 0)
+        // keep the original game file the first time we replace it (a backup that is already there is never
+        // overwritten: it is the original)
+        if (FileExists(dest) && ListFind(&s->files, rel) < 0 && ListFind(&s->backups, rel) < 0)
         {
-            Join(relBak, BACKUP_DIR, rel);
-            Join(bak, game, relBak);
-            MakeParentDirs(bak);
-            if (!MoveReplace(dest, bak))
-            {
-                SetError(error, "Could not back up the original file:", dest);
-                ok = FALSE;
-                break;
-            }
-            ListAdd(&s.backups, rel);
+            if (!JoinChecked(relBak, BACKUP_DIR, rel)) return TooLong(error, BACKUP_DIR, rel);
+            if (!GamePath(bak, relBak, error)) return FALSE;
+            if (FileExists(bak) ? !TxnSave(rel, FALSE, error)
+                                : !TxnMove(rel, relBak, "Could not back up the original file:", error))
+                return FALSE;
+            ListAdd(&s->backups, rel);
         }
 
-        MakeDirs(game, rel, &s.dirs);
-        SetFileAttributesA(dest, FILE_ATTRIBUTE_NORMAL);
+        if (!TxnMakeDirs(rel, &s->dirs, error) || !TxnSave(rel, FALSE, error)) return FALSE;
         if (!CopyFileA(src, dest, FALSE))
         {
             SetError(error, "Could not copy the file:", dest);
-            ok = FALSE;
-            break;
+            return FALSE;
         }
-        ListAddUnique(&s.files, rel);
+        ListAddUnique(&s->files, rel);
         done += g_sizes[i] / 1024;
     }
-
-    // always record what is in the game folder now, so Uninstall can clean up after an error too
-    if (!SaveState(game, &s) && ok)
+    progress(total, total, "Saving...");
+    if (!SaveState(game, s))
     {
         Join(dest, game, STATE_FILE);
         SetError(error, "Could not save the setup state:", dest);
-        ok = FALSE;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+// Installs or updates. On any error every change is undone (g_undoFailed if that did not fully work).
+BOOL Install(const char *game, ProgressFn progress, char *error)
+{
+    State s;
+    error[0] = 0;
+    g_undoFailed = FALSE;
+    if (!Recover(game, error)) return FALSE;
+    if (!LoadState(game, &s)) memset(&s, 0, sizeof s);
+    lstrcpynA(s.version, g_version, sizeof s.version);
+
+    BOOL ok = TxnBegin(game, error);
+    if (ok)
+    {
+        ok = TxnSave(STATE_FILE, TRUE, error) && InstallSteps(game, &s, progress, error) && TxnCommit(error);
+        if (!ok) TxnAbort();
     }
     StateFree(&s);
-    progress(ok ? total : done, total, ok ? "Done." : "");
+    if (ok) progress(1, 1, "Done.");
     return ok;
 }
 
@@ -499,46 +759,55 @@ static int CompareLengthDesc(const void *a, const void *b)
     return lstrlenA(*(char *const *)b) - lstrlenA(*(char *const *)a);
 }
 
+static BOOL UninstallSteps(const char *game, State *s, ProgressFn progress, char *error)
+{
+    char path[MAX_PATH];
+    for (int i = 0; i < s->files.n; i++)
+    {
+        Join(path, game, s->files.v[i]);
+        progress(i, s->files.n, path);
+        if (!TxnSave(s->files.v[i], FALSE, error)) return FALSE;   // moved aside = deleted once this works
+    }
+    if (!UndoGimexRename(game, s, error)) return FALSE;
+    for (int i = 0; i < s->backups.n; i++)
+        if (!RestoreBackup(s->backups.v[i], error)) return FALSE;
+    return TxnSave(STATE_FILE, FALSE, error);
+}
+
+// Removes Seasons and restores the original files. On any error every change is undone.
 BOOL Uninstall(const char *game, ProgressFn progress, char *error)
 {
     State s;
     char path[MAX_PATH];
     error[0] = 0;
+    g_undoFailed = FALSE;
+    if (!Recover(game, error)) return FALSE;
     if (!LoadState(game, &s))
     {
         lstrcpyA(error, "Seasons is not installed in this folder.");
         return FALSE;
     }
 
-    for (int i = 0; i < s.files.n; i++)
+    BOOL ok = TxnBegin(game, error);
+    if (ok)
     {
-        Join(path, game, s.files.v[i]);
-        progress(i, s.files.n, path);
-        DeleteAny(path);
-        if (FileExists(path))
+        ok = UninstallSteps(game, &s, progress, error) && TxnCommit(error);
+        if (!ok) TxnAbort();
+    }
+    if (ok)
+    {
+        qsort(s.dirs.v, s.dirs.n, sizeof(char *), CompareLengthDesc);
+        for (int i = 0; i < s.dirs.n; i++)
         {
-            SetError(error, "Could not remove the file:", path);
-            StateFree(&s);
-            return FALSE;
+            Join(path, game, s.dirs.v[i]);
+            RemoveDirectoryA(path);   // only succeeds when empty
         }
+        Join(path, game, STATE_DIR);
+        RemoveEmptyDirs(path);
+        progress(1, 1, "Done.");
     }
-    UndoGimexRename(game, &s);
-    for (int i = 0; i < s.backups.n; i++) RestoreBackup(game, s.backups.v[i]);
-
-    qsort(s.dirs.v, s.dirs.n, sizeof(char *), CompareLengthDesc);
-    for (int i = 0; i < s.dirs.n; i++)
-    {
-        Join(path, game, s.dirs.v[i]);
-        RemoveDirectoryA(path);   // only succeeds when empty
-    }
-
-    Join(path, game, STATE_FILE);
-    DeleteAny(path);
-    Join(path, game, STATE_DIR);
-    RemoveEmptyDirs(path);
     StateFree(&s);
-    progress(1, 1, "Done.");
-    return TRUE;
+    return ok;
 }
 
 // ------------------------------------------------------------------ saved games backup
@@ -568,18 +837,6 @@ static SaveFolder g_saves[MAX_SAVE_FOLDERS];
 static int g_saveCount;
 static double g_saveTotal, g_saveDone, g_saveFiles;
 static ProgressFn g_saveProgress;
-
-// Join, but reports a result longer than MAX_PATH instead of cutting it off.
-static BOOL JoinChecked(char *out, const char *a, const char *b)
-{
-    if (lstrlenA(a) + 1 + lstrlenA(b) >= MAX_PATH)
-    {
-        out[0] = 0;
-        return FALSE;
-    }
-    Join(out, a, b);
-    return TRUE;
-}
 
 static BOOL GetEnv(const char *name, char *out)
 {
@@ -796,7 +1053,7 @@ static BOOL CopySaves(const char *src, const char *dst, const char *shown, BOOL 
     return ok;
 }
 
-BOOL BackupSaves(const char *game, const char *reason, ProgressFn progress, char *dest, char *error)
+static BOOL CopyAllSaves(const char *game, const char *reason, ProgressFn progress, char *dest, char *error)
 {
     char root[MAX_PATH], name[MAX_PATH], path[MAX_PATH];
     dest[0] = error[0] = 0;
@@ -883,6 +1140,14 @@ BOOL BackupSaves(const char *game, const char *reason, ProgressFn progress, char
     }
     progress(1, 1, "Saved games backed up.");
     return TRUE;
+}
+
+BOOL BackupSaves(const char *game, const char *reason, ProgressFn progress, char *dest, char *error)
+{
+    if (CopyAllSaves(game, reason, progress, dest, error)) return TRUE;
+    if (dest[0]) RemoveTree(dest);   // a half-made backup must not look like a good one
+    dest[0] = 0;
+    return FALSE;
 }
 
 // ------------------------------------------------------------------ game folder

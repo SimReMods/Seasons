@@ -3,7 +3,7 @@
 
 #include "common.h"
 
-enum Page { P_WELCOME, P_DEST, P_MAINT, P_READY, P_REMOVE, P_PROGRESS, P_FINISH };
+enum Page { P_WELCOME, P_DEST, P_MAINT, P_READY, P_REMOVE, P_PROGRESS, P_BACKUP_FAILED, P_FINISH };
 
 static const int g_allControls[] = {
     IDC_EXT_TITLE, IDC_EXT_TEXT, IDC_LAUNCH, IDC_AUTOUPDATE, IDC_AUTOUPDATE_NOTE,
@@ -15,6 +15,7 @@ static const int g_allControls[] = {
 #define PAGE_BG     RGB(0xF2, 0xF2, 0xF2)
 #define WHITE       RGB(0xFF, 0xFF, 0xFF)
 #define MAROON      RGB(0x80, 0x00, 0x00)
+#define RED         RGB(0xCC, 0x00, 0x00)
 #define DIM_GRAY    RGB(0x69, 0x69, 0x69)
 #define BRAND_GRAY  RGB(0xCC, 0xCC, 0xCC)
 
@@ -28,6 +29,7 @@ static HBRUSH g_pageBrush, g_whiteBrush;
 static HFONT g_bold;
 static int g_colPx, g_bottomPx, g_headerPx;
 static int g_autoUpdate = -1;   // update check box on the Ready page: -1 = not decided yet for this game folder
+static int g_backupChoice;      // P_BACKUP_FAILED page: -1 = waiting, 0 = cancel, 1 = continue without a backup
 
 // ------------------------------------------------------------------ helpers
 
@@ -218,6 +220,15 @@ static void ShowPage(int page)
                         "Click Remove to continue, or Back to change your choice.", g_installed, g_game);
         Text(IDC_BODY2, text);
         Text(IDOK, "&Remove");
+        break;
+
+    case P_BACKUP_FAILED:
+        Layout(TRUE);
+        Show(IDC_EXT_TITLE, TRUE);
+        Show(IDC_EXT_TEXT, TRUE);
+        Show(IDC_BACK, FALSE);
+        Text(IDC_EXT_TITLE, "Saved Games Not Backed Up");
+        Text(IDOK, "&Continue");
         break;
 
     case P_FINISH:
@@ -411,6 +422,33 @@ static void ShowCopyBox(BOOL show)
     ShowWindow(g_wiz, SW_SHOW);
 }
 
+// The saved games backup failed: shows the error in red with Continue / Cancel and waits for the choice.
+// Continue asks once more (No is the default). TRUE = continue without a backup.
+static BOOL AskContinueWithoutBackup(const char *error)
+{
+    char text[1400];
+    ShowPage(P_BACKUP_FAILED);
+    wsprintfA(text, "Your saved games could not be backed up:\n%.900s\n\nContinue WITHOUT a backup?", error);
+    Text(IDC_EXT_TEXT, text);
+    SetFocus(GetDlgItem(g_wiz, IDCANCEL));
+    g_backupChoice = -1;
+    MSG m;
+    while (g_backupChoice < 0)
+    {
+        if (GetMessageA(&m, NULL, 0, 0) <= 0)
+        {
+            PostQuitMessage((int)m.wParam);
+            return FALSE;
+        }
+        if (!IsDialogMessageA(g_wiz, &m))
+        {
+            TranslateMessage(&m);
+            DispatchMessageA(&m);
+        }
+    }
+    return g_backupChoice == 1;
+}
+
 static void Run()
 {
     char error[1024], text[2048], backup[MAX_PATH], summary[MAX_PATH + 64], reason[96];
@@ -434,9 +472,8 @@ static void Run()
     }
     else
     {
-        ShowCopyBox(FALSE);   // ask over the wizard
-        wsprintfA(text, "Your saved games could not be backed up:\n%s\n\nContinue WITHOUT a backup?", error);
-        if (MessageBoxA(g_wiz, text, PRODUCT " Setup", MB_YESNO | MB_ICONEXCLAMATION | MB_DEFBUTTON2) != IDYES)
+        ShowCopyBox(FALSE);   // ask in the wizard
+        if (!AskContinueWithoutBackup(error))
         {
             g_busy = FALSE;
             Finish(FALSE, "Setup was cancelled", "Nothing was changed.\n\nClick Finish to close Setup.", FALSE);
@@ -470,8 +507,9 @@ static void Run()
     else
     {
         wsprintfA(text, "%s\nIf The Sims or another program is using these files, close it and try again.\n\n%s",
-                  error, remove ? "Run Setup again to finish removing Seasons."
-                                : "Run Setup again to finish the installation, or choose Remove to undo it.");
+                  error, g_undoFailed ? "Setup could not put every file back yet. Close The Sims and run Setup "
+                                        "again: it finishes putting the game back as it was first."
+                                      : "Nothing was changed: every file was put back as it was.");
         Finish(FALSE, remove ? "Uninstall Failed" : "Setup Failed", text, FALSE);
     }
 }
@@ -649,13 +687,24 @@ static BOOL CALLBACK WizardProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         BOOL white = OnWhite(id);
         HDC dc = (HDC)wp;
         SetBkColor(dc, white ? WHITE : PAGE_BG);
-        SetTextColor(dc, id == IDC_WARN ? MAROON : id == IDC_BRAND ? BRAND_GRAY :
+        SetTextColor(dc, id == IDC_EXT_TEXT && g_page == P_BACKUP_FAILED ? RED : id == IDC_WARN ? MAROON : id == IDC_BRAND ? BRAND_GRAY :
                          id == IDC_DIR_INFO ? (g_dirWarn ? MAROON : DIM_GRAY) :
                          id == IDC_AUTOUPDATE_NOTE ? DIM_GRAY : RGB(0, 0, 0));
         return (BOOL)(white ? g_whiteBrush : g_pageBrush);
     }
     case WM_COMMAND:
         if (HIWORD(wp) != BN_CLICKED) break;
+        if (g_page == P_BACKUP_FAILED && (LOWORD(wp) == IDOK || LOWORD(wp) == IDCANCEL))
+        {
+            PlayClick();
+            if (LOWORD(wp) == IDCANCEL) g_backupChoice = 0;
+            else if (MessageBoxA(hwnd, "Your saved games will NOT be backed up.\n\n"
+                                       "Please back them up yourself before clicking Yes.\n\n"
+                                       "Continue without a backup?",
+                                 PRODUCT " Setup", MB_YESNO | MB_ICONEXCLAMATION | MB_DEFBUTTON2) == IDYES)
+                g_backupChoice = 1;
+            return TRUE;
+        }
         switch (LOWORD(wp))
         {
         case IDOK:
@@ -688,7 +737,8 @@ static BOOL CALLBACK WizardProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         }
         break;
     case WM_CLOSE:
-        if (!g_busy) EndDialog(hwnd, 0);
+        if (g_page == P_BACKUP_FAILED) g_backupChoice = 0;
+        else if (!g_busy) EndDialog(hwnd, 0);
         return TRUE;
     }
     return FALSE;
