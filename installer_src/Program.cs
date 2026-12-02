@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using Avalonia;
 using SeasonsInstaller.Services;
 
@@ -28,30 +29,57 @@ internal static partial class Program
             .WithInterFont()
             .LogToTrace();
 
+    // Avalonia's native libraries (Skia, HarfBuzz, ANGLE) are unpacked from the payload and loaded from disk. Setup
+    // runs as administrator and %TEMP% is writable by every program of the user, so nothing found there is trusted:
+    // every run unpacks into a new folder with a random name (a file that is already there makes Setup stop). Each
+    // file is then reopened so that nobody else can change, delete or rename it, compared with what was written, and
+    // only then loaded (from then on Windows itself keeps it from being changed). Folders of earlier runs are removed.
     private static void PrepareNativeLibraries()
     {
         if (!OperatingSystem.IsWindows() || Payload is null) return;
         var entries = Payload.RuntimeEntries.ToList();
         if (entries.Count == 0) return;
 
-        var key = entries.Aggregate(17L, (h, e) => h * 31 + e.Crc32 + e.Length).ToString("x");
-        var dir = Path.Combine(Path.GetTempPath(), "SeasonsSetup-runtime", key);
-        Directory.CreateDirectory(dir);
-        foreach (var entry in entries)
-        {
-            var path = Path.Combine(dir, entry.Name);
-            if (File.Exists(path) && new FileInfo(path).Length == entry.Length) continue;
-            var tmp = path + "." + Environment.ProcessId + ".tmp";
-            using (var src = entry.Open())
-            using (var dst = File.Create(tmp))
-                src.CopyTo(dst);
-            try { File.Move(tmp, path, overwrite: true); }
-            catch (IOException) { File.Delete(tmp); }
-        }
+        var temp = Path.GetTempPath();
+        foreach (var old in Directory.EnumerateDirectories(temp, "SeasonsSetup-runtime*"))
+            try { Directory.Delete(old, recursive: true); } catch (Exception) { }   // in use by a running Setup: keep
 
-        SetDllDirectoryW(dir);
-        foreach (var entry in entries.Where(e => e.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)))
-            NativeLibrary.TryLoad(Path.Combine(dir, entry.Name), out _);
+        var dir = Path.Combine(temp, "SeasonsSetup-runtime-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var open = new List<FileStream>();
+        try
+        {
+            foreach (var entry in entries)
+            {
+                var path = Path.Combine(dir, entry.Name);
+                byte[] written;
+                using (var src = entry.Open())
+                using (var dst = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                using (var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
+                {
+                    var buffer = new byte[1 << 16];
+                    int read;
+                    while ((read = src.Read(buffer, 0, buffer.Length)) > 0)
+                    {
+                        hash.AppendData(buffer, 0, read);
+                        dst.Write(buffer, 0, read);
+                    }
+                    written = hash.GetHashAndReset();
+                }
+                // the DLL loader shares only reading, so no handle may keep write access: reopen read-only, locked
+                var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                open.Add(file);
+                if (!SHA256.HashData(file).AsSpan().SequenceEqual(written))
+                    throw new IOException("A file of Setup was changed while it was being unpacked:\n" + path);
+            }
+            SetDllDirectoryW(dir);
+            foreach (var file in open.Where(f => f.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)))
+                NativeLibrary.TryLoad(file.Name, out _);
+        }
+        finally
+        {
+            foreach (var file in open) file.Dispose();
+        }
     }
 
     [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
