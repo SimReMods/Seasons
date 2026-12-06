@@ -46,8 +46,9 @@ The workflow (`.github/workflows/build.yml`, Windows runner) then:
    - `TheSimsSeasons-Manual.zip`: `Game Files/`, one `Mods - <game version>/` folder per edition, the gimex
      mod loader for the Complete Collection and a README for copying by hand, made by `installer_src/tools/make_manual_zip.py`
 
-   The names carry no version, so `releases/latest/download/<file>` links are stable. Tags always make a full
-   release (never a pre-release), so "latest" includes beta tags.
+   The names carry no version, so `releases/latest/download/<file>` links are stable. Tags make a full
+   release, so "latest" includes beta tags. Only a tag containing "prerelease" (e.g. `v1.3-prerelease1`) makes a
+   GitHub pre-release, which `releases/latest` skips.
 
 The workflow also downloads the latest [SimsModLoader](https://github.com/SimReMods/SimsModLoader/releases) assets,
 one zip per mod and game edition (or one zip for all editions, which is split: each edition gets its own
