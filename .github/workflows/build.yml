@@ -93,6 +93,7 @@ jobs:
             visit_lots_steam.zip@steam visit_lots_ea.zip@ea visit_lots_cc.zip@cc
             eyedropper_steam.zip@steam eyedropper_ea.zip@ea eyedropper_cc.zip@cc
             catalog_badges_steam.zip@steam catalog_badges_ea.zip@ea catalog_badges_cc.zip@cc
+            mod_options_steam.zip@steam mod_options_ea.zip@ea mod_options_cc.zip@cc
         run: |
           mkdir -p build/modloader
           : > build/modloader/sources.txt
