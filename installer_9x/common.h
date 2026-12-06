@@ -43,7 +43,7 @@ extern char g_version[64];
 extern List g_files;                // relative paths, backslashes
 extern DWORD *g_sizes;              // size of each file in g_files
 extern List g_sources;              // file in DATA each one is copied from (same index as g_files)
-BOOL IsOldWindows();                // Windows 95/98/ME/NT/2000/XP/Vista/7: gimex.dll loader instead of winmm.dll
+BOOL IsOldWindows();                // Windows 95/98/ME/NT/2000/XP/Vista/7: gimex.dll loader only, no winmm.dll
 BOOL CanAutoUpdate();               // Windows 7 or newer: the update check (mods\seasons_autoupdater.dll) works
 void SetAutoUpdate(const char *game, BOOL on);   // creates / deletes AUTOUPDATE_FILE in the game folder
 BOOL LoadManifest();
@@ -54,7 +54,7 @@ struct State
 {
     char version[64];
     List files, backups, dirs;
-    BOOL gimexRenamed;              // we renamed the game's gimex.dll to gimex_orig.dll (old Windows loader)
+    BOOL gimexRenamed;              // we renamed the game's gimex.dll to gimex_orig.dll (gimex loader)
 };
 BOOL LoadState(const char *game, State *s);
 void StateFree(State *s);

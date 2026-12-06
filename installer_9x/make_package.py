@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """Builds the Windows 9x package from the normal setup payload.
 
-    python make_package.py <payload.zip> <SETUP9X.EXE> <out dir> [--old-loader modloader_98_xp.zip] [--zip <out.zip>]
+    python make_package.py <payload.zip> <SETUP9X.EXE> <out dir> [--zip <out.zip>]
 
 The package is SETUP9X.EXE plus DATA\\ (the common files and the Complete Collection
 edition files from the payload) and DATA\\MANIFEST.TXT.
 
---old-loader adds SimsModLoader's gimex_loader.dll (DATA\\LOADER98\\). Setup then installs it as gimex.dll (the
-game's gimex.dll becomes gimex_orig.dll) instead of winmm.dll on Windows 95/98/ME/NT/2000/XP/Vista/7; winmm.dll
-is only installed on Windows 8 and newer.
+When the payload has the gimex mod loader (gimex.dll, from make_payload.py --gimex-loader), setup installs it on
+every Windows (the game's gimex.dll becomes gimex_orig.dll), and winmm.dll, which keeps the game from starting on
+XP, only on Windows 8 and newer.
 """
 import argparse, json, os, shutil, sys, zipfile
 
 EDITION = "cc"   # Windows 9x can only run the Complete Collection / CD version
 WINMM = "winmm.dll"
-LOADER_DIR = "LOADER98"
+GIMEX = "gimex.dll"
 
 
 def main():
@@ -22,7 +22,6 @@ def main():
     ap.add_argument("payload")
     ap.add_argument("setup")
     ap.add_argument("out")
-    ap.add_argument("--old-loader", help="modloader_98_xp.zip from SimsModLoader (gimex_loader.dll)")
     ap.add_argument("--zip")
     a = ap.parse_args()
 
@@ -59,18 +58,10 @@ def main():
                 sys.exit(f"size mismatch for {rel}")
             rels.append((f["size"], rel.replace("/", "\\")))
 
-    # old Windows: gimex_loader.dll installed as gimex.dll, winmm.dll only on Windows 8+
-    if a.old_loader:
-        with zipfile.ZipFile(a.old_loader) as z:
-            name = next((n for n in z.namelist() if n.rsplit("/", 1)[-1].lower() == "gimex_loader.dll"), None)
-            if not name:
-                sys.exit(f"{a.old_loader} has no gimex_loader.dll")
-            os.makedirs(os.path.join(data, LOADER_DIR))
-            with z.open(name) as src, open(os.path.join(data, LOADER_DIR, "gimex_loader.dll"), "wb") as dst:
-                shutil.copyfileobj(src, dst)
-        size = os.path.getsize(os.path.join(data, LOADER_DIR, "gimex_loader.dll"))
+    # the gimex loader goes on every Windows, winmm.dll only on Windows 8 and newer
+    gimex = any(r.lower() == GIMEX for _, r in rels)
+    if gimex:
         rels = [(s, r + "\tnew" if r.lower() == WINMM else r) for s, r in rels]
-        rels.append((size, f"gimex.dll\told\t{LOADER_DIR}\\gimex_loader.dll"))
 
     # Windows 9x setup uses ANSI file APIs, so paths must be plain ASCII
     with open(os.path.join(data, "MANIFEST.TXT"), "w", encoding="ascii", newline="\r\n") as m:
@@ -79,7 +70,7 @@ def main():
 
     print(f"{a.out}: version {manifest['version']}, {len(rels)} files "
           f"({sum(f['size'] for f in files) / 1e6:.1f} MB), "
-          + ("gimex loader for Windows 7 and older" if a.old_loader else "winmm.dll loader only"))
+          + ("gimex loader on every Windows, winmm.dll on Windows 8+" if gimex else "no gimex loader"))
 
     if a.zip:
         if os.path.exists(a.zip):

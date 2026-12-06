@@ -13,6 +13,11 @@ public static class ModInstaller
     public const string StateDirName = "SeasonsSetup";
     private const string TmpSuffix = ".seasons-tmp";
 
+    // Gimex mod loader (Complete Collection only, next to winmm.dll, which does not work for everyone): it is
+    // installed as gimex.dll and passes everything on to the game's own gimex.dll, renamed to gimex_orig.dll.
+    private const string Gimex = "gimex.dll";
+    private const string GimexOrig = "gimex_orig.dll";
+
     public static string StateDir(string game) => Path.Combine(game, StateDirName);
     private static string StatePath(string game) => Path.Combine(StateDir(game), "state.json");
     private static string BackupDir(string game) => Path.Combine(StateDir(game), "backup");
@@ -74,6 +79,7 @@ public static class ModInstaller
         var newSet = newFiles.Select(f => f.Path).ToHashSet(PathUtil.Comparer);
         var backups = new HashSet<string>(state?.Backups ?? [], PathUtil.Comparer);
         var createdDirs = new HashSet<string>(state?.CreatedDirs ?? [], PathUtil.Comparer);
+        var gimexRenamed = state?.GimexRenamed ?? false;
 
         using var txn = Transaction.Begin(game, "apply " + payload.Version);
         try
@@ -85,6 +91,24 @@ public static class ModInstaller
                 progress.Report(new(0, "Removing " + rel));
                 txn.SaveOld(rel);
                 if (backups.Remove(rel)) txn.RestoreBackup(rel);
+            }
+
+            // the gimex loader left the package (other edition): give the game its own gimex.dll back
+            if (gimexRenamed && !newSet.Contains(Gimex))
+            {
+                txn.Rename(GimexOrig, Gimex);
+                gimexRenamed = false;
+            }
+            // the gimex loader comes in: the game's gimex.dll becomes gimex_orig.dll (if gimex_orig.dll is already
+            // there, a loader was set up by hand: its gimex.dll is then backed up like any other file)
+            if (newSet.Contains(Gimex) && !oldOwned.ContainsKey(Gimex) && !File.Exists(Path.Combine(game, GimexOrig)))
+            {
+                if (!File.Exists(Path.Combine(game, Gimex)))
+                    throw new InvalidOperationException(
+                        "The game folder has no gimex.dll, which the mod loader for the Complete Collection needs:\n" +
+                        Path.Combine(game, Gimex) + "\n\nPlease check that this is a complete The Sims folder.");
+                txn.Rename(Gimex, GimexOrig);
+                gimexRenamed = true;
             }
 
             long total = Math.Max(1, BytesNeeded(payload, state, edition)), done = 0;
@@ -135,6 +159,7 @@ public static class ModInstaller
                 Files = newFiles.ToList(),
                 Backups = backups.Order(PathUtil.Comparer).ToList(),
                 CreatedDirs = createdDirs.Order(PathUtil.Comparer).ToList(),
+                GimexRenamed = gimexRenamed,
             };
             txn.Commit(newState, payload.ReadDoc("INSTALL.txt"));
             progress.Report(new(1, "Done."));
@@ -168,6 +193,7 @@ public static class ModInstaller
                 if (backups.Remove(f.Path)) txn.RestoreBackup(f.Path);
             }
 
+            if (state.GimexRenamed) txn.Rename(GimexOrig, Gimex);
             foreach (var rel in backups) txn.RestoreBackup(rel);
 
             foreach (var dir in state.CreatedDirs.OrderByDescending(d => d.Length))
@@ -281,6 +307,14 @@ public static class ModInstaller
             if (!File.Exists(Bak(rel)) || File.Exists(Game(rel))) return;
             Log("RESTORE", rel);
             SafeMove(Bak(rel), Game(rel));
+        }
+
+        // from must exist and to must not; otherwise nothing is done (an earlier undo already put it back)
+        public void Rename(string fromRel, string toRel)
+        {
+            if (!File.Exists(Game(fromRel)) || File.Exists(Game(toRel))) return;
+            Log("RENAME", fromRel + "\t" + toRel);
+            SafeMove(Game(fromRel), Game(toRel));
         }
 
         public IEnumerable<string> EnsureDirectory(string fullDir)
@@ -419,6 +453,11 @@ public static class ModInstaller
                         break;
                     case "RESTORE":
                         if (File.Exists(Game(rel)) && !File.Exists(Bak(rel))) SafeMove(Game(rel), Bak(rel));
+                        break;
+                    case "RENAME":
+                        var names = rel.Split('\t', 2);
+                        if (names.Length == 2 && File.Exists(Game(names[1])) && !File.Exists(Game(names[0])))
+                            SafeMove(Game(names[1]), Game(names[0]));
                         break;
                     case "MKDIR":
                         try { if (Directory.Exists(Game(rel)) && !Directory.EnumerateFileSystemEntries(Game(rel)).Any()) Directory.Delete(Game(rel)); }

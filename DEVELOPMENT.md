@@ -43,8 +43,8 @@ The workflow (`.github/workflows/build.yml`, Windows runner) then:
    - `TheSimsSeasons-Win98-WinXP-Win7.zip`: the Windows 9x setup (see below) + `version.txt`
    - `TheSimsSeasons-Win10-Win11.iso` / `-Win98-WinXP-Win7.iso`: CD images of those folders with an `AUTORUN.INF` (opens the setup,
      uses its icon, sets the drive label), ISO 9660 + Joliet, made by `installer_src/tools/make_iso.py` (pycdlib)
-   - `TheSimsSeasons-Manual.zip`: `Game Files/`, one `Mods - <game version>/` folder per edition, the Windows 98/XP
-     mod loader and a README for copying by hand, made by `installer_src/tools/make_manual_zip.py`
+   - `TheSimsSeasons-Manual.zip`: `Game Files/`, one `Mods - <game version>/` folder per edition, the gimex
+     mod loader for the Complete Collection and a README for copying by hand, made by `installer_src/tools/make_manual_zip.py`
 
    The names carry no version, so `releases/latest/download/<file>` links are stable. Tags always make a full
    release (never a pre-release), so "latest" includes beta tags.
@@ -65,7 +65,13 @@ Setup detects the game edition (Steam Legacy Collection / EA app Legacy / Comple
 "Game version..." in the install dialog) and installs only that edition's files; the install dialog lists the mods.
 Each zip's `README*.txt` is shown in "More Information" for the user's edition instead of being copied to the game.
 `winmm.dll` (the loader) comes from the Seasons zip of that edition. If a game already has a `winmm.dll`, it is
-backed up and restored on uninstall. Missing zips fail a tag build and only warn on other builds. `version.txt` in
+backed up and restored on uninstall. The Complete Collection also gets SimsModLoader's gimex loader
+(`gimex_loader.dll` from `modloader_98_xp.zip`, `make_payload.py --gimex-loader`) as its `gimex.dll`, next to
+`winmm.dll`, because `winmm.dll` alone does not work for everyone (even on Windows 11); the gimex loader only works
+with the Complete Collection. Setup renames the game's own `gimex.dll` to `gimex_orig.dll` (which the loader passes
+everything on to; `gimexRenamed` in `state.json`) and renames it back on uninstall or when switching to another
+edition. If `gimex_orig.dll` is already there (a loader set up by hand), the existing `gimex.dll` is backed up like
+any other file. Missing zips fail a tag build and only warn on other builds. `version.txt` in
 the release zip lists the exact release URLs that were bundled.
 
 The Seasons zip also carries `mods/seasons_autoupdater.dll` (one DLL for every edition, so it is kept for each). It
@@ -165,12 +171,11 @@ Built with Open Watcom 2.0 and Python 3 (CI installs Open Watcom with `open-watc
   over `MAX_PATH` as an error instead of cutting them off. If the backup fails, a message box asks whether to continue
   WITHOUT a backup (No = "Setup was cancelled", nothing changed). The finish page and "More Information" show where
   the backups go. `SEASONS_BACKUP_ROOT` overrides the root for testing.
-- Mod loader: `winmm.dll` (from the mod zips) needs Windows 7+ and keeps the game from starting on XP, so setup only
-  installs it on Windows 8 and newer. On Windows
-  95/98/ME/NT/2000/XP/Vista/7 setup installs SimsModLoader's `gimex_loader.dll` (`modloader_98_xp.zip`, packaged with
-  `make_package.py --old-loader`) as `gimex.dll` instead. It renames the game's own `gimex.dll` to `gimex_orig.dll`
-  (state line `G`), which the loader passes everything on to, and moves an existing `winmm.dll` into the backup.
-  Uninstall deletes the loader and renames `gimex_orig.dll` back. In `MANIFEST.TXT`, `winmm.dll` is marked `new` and
-  the loader `old` with its source file in DATA.
+- Mod loader: the gimex loader (`gimex.dll` from the payload's Complete Collection files) is installed on every
+  Windows: setup renames the game's own `gimex.dll` to `gimex_orig.dll` (state line `G`), which the loader passes
+  everything on to. `winmm.dll` (from the mod zips) needs Windows 7+ and keeps the game from starting on XP, so it is
+  marked `new` in `MANIFEST.TXT` and installed only on Windows 8 and newer; on older Windows an existing `winmm.dll`
+  is moved into the backup. Uninstall deletes the loaders and renames `gimex_orig.dll` back. (`old` lines, with a
+  source file in DATA, are still read but no longer made.)
 - While copying, the wizard is hidden and a small status box in the bottom right corner of the backdrop shows the
   file and percentage (same in the modern setup).

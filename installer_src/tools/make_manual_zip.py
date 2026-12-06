@@ -10,7 +10,7 @@ Layout:
     Mods - Legacy Collection (EA app)/
     Mods - Complete Collection or CD/
     Mod Readmes/<game version>/README*.txt
-    Mod loader for Windows 98 or XP/               gimex_loader.dll + its README (with --old-loader)
+    Mod loader for Complete Collection (gimex)/    gimex_loader.dll + its README (with --old-loader)
 """
 import argparse, json, os, zipfile
 
@@ -47,17 +47,18 @@ mod files for your game and can remove Seasons again. Copying by hand does none 
 6. Start The Sims.
 
 To remove Seasons again, follow "Uninstall" in "Game Files\\INSTALL.txt" and delete winmm.dll and the
-mods folder you copied in step 5 (with the Windows 98/XP loader: delete gimex.dll and rename gimex_orig.dll
+mods folder you copied in step 5 (with the gimex loader: delete gimex.dll and rename gimex_orig.dll
 back to gimex.dll), or restore your backup from step 3.
 
 The readmes of the included mods are in "Mod Readmes".
 """
 
-OLD_LOADER_DIR = "Mod loader for Windows 98 or XP/"
+OLD_LOADER_DIR = "Mod loader for Complete Collection (gimex)/"
 OLD_LOADER_NOTE = """
-   Windows 98, ME, 2000, XP, Vista or 7 (Complete Collection / CD): do not copy that winmm.dll. Use the loader in
-   "Mod loader for Windows 98 or XP" instead: the game's own gimex.dll is renamed to gimex_orig.dll and
-   gimex_loader.dll is copied in as gimex.dll, as its README explains.
+   Complete Collection / CD: also set up the loader in "Mod loader for Complete Collection (gimex)" (winmm.dll
+   alone does not work for everyone): rename the game's own gimex.dll to gimex_orig.dll and copy gimex_loader.dll
+   in as gimex.dll, as its README explains. On Windows 98, ME, 2000, XP, Vista or 7 do not copy winmm.dll at all:
+   it keeps the game from starting there. (The Legacy Collection does not work with this loader.)
 """
 
 
@@ -81,6 +82,8 @@ def main():
             out.writestr("README.txt", readme.replace("\n", "\r\n"))
             for f in manifest["files"]:
                 ed = f.get("variant")
+                if ed == "cc" and f["path"].lower() == "gimex.dll":
+                    continue   # the gimex loader: copied over the game's own gimex.dll it breaks the game (see README)
                 if ed is None:
                     arc, dest = "files/" + f["path"], "Game Files/" + f["path"]
                 else:

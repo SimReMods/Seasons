@@ -207,6 +207,8 @@ def editions(r, exe):
     cmd = [sys.executable, os.path.join(HERE, "make_payload.py"), "--files", pkg, "--version", "2.0.0", "--out", zipped]
     for z in zips:
         cmd += ["--extra-zip", z]
+    cmd += ["--gimex-loader", zip_of(os.path.join(r.work, "modloader_98_xp.zip"),
+                                     {"modloader_98_xp/gimex_loader.dll": "GIMEX LOADER", "modloader_98_xp/README.txt": "r"})]
     subprocess.run(cmd, check=True)
     ext = ".exe" if exe.lower().endswith(".exe") else ""
     setup = os.path.join(r.work, "setup_editions" + ext)
@@ -216,6 +218,7 @@ def editions(r, exe):
     write(f"{game}/Sims.exe", "MZ")
     write(f"{game}/steam_api.dll", "steam")
     write(f"{game}/winmm.dll", "ORIGINAL loader from another mod")
+    write(f"{game}/gimex.dll", "GAME gimex")
     os.makedirs(f"{game}/GameData", exist_ok=True)
     pristine = snapshot(game)
     read = lambda p: open(f"{game}/{p}").read() if os.path.exists(f"{game}/{p}") else None
@@ -229,6 +232,13 @@ def editions(r, exe):
             read("mods/seasons.dll") == "SEASONS steam" and read("mods/eyedropper.dll") == "EYE steam"
             and read("mods/multistory.dll") == "MULTI steam" and read("winmm.dll") == "LOADER steam")
     r.check("readmes not copied to the game", read("README-SEASONS.txt") is None)
+    r.check("steam: no gimex loader", read("gimex.dll") == "GAME gimex" and read("gimex_orig.dll") is None)
+    on_steam = snapshot(game)
+    r.cli(setup, "install", game, "cc", env={"SEASONS_TEST_FAIL_AFTER": "1"}, expect=1)
+    r.expect_tree("failed switch to cc: gimex.dll renamed back, steam install as it was", game, on_steam)
+    r.cli(setup, "install", game, "cc", env={"SEASONS_TEST_CRASH_AFTER": "1"}, expect=3)
+    r.cli(setup, "recover", game)
+    r.expect_tree("crash during switch to cc: recovery renames gimex.dll back", game, on_steam)
 
     r.cli(setup, "install", game, "cc")
     r.check("switch to cc: cc builds, no 4 Stories (no cc build)",
@@ -236,6 +246,16 @@ def editions(r, exe):
             and read("mods/multistory.dll") is None and read("winmm.dll") == "LOADER cc")
     st = r.cli(setup, "status", game)
     r.check("edition remembered", "edition: cc" in st and "mods: eyedropper.dll,seasons.dll" in st)
+    r.check("cc: gimex loader next to winmm.dll, the game's gimex.dll renamed to gimex_orig.dll",
+            read("gimex.dll") == "GIMEX LOADER" and read("gimex_orig.dll") == "GAME gimex")
+    r.cli(setup, "install", game, "cc")
+    r.check("cc reinstall keeps the loader and gimex_orig.dll",
+            read("gimex.dll") == "GIMEX LOADER" and read("gimex_orig.dll") == "GAME gimex")
+
+    r.cli(setup, "install", game, "steam")
+    r.check("back to steam: the game's gimex.dll renamed back",
+            read("gimex.dll") == "GAME gimex" and read("gimex_orig.dll") is None and read("winmm.dll") == "LOADER steam")
+    r.cli(setup, "install", game, "cc")
 
     r.cli(setup, "uninstall", game)
     r.expect_tree("uninstall restores the other mod's winmm.dll and removes mods/", game, pristine)

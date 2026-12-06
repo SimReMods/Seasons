@@ -36,6 +36,9 @@ public sealed class InstallState
     public List<string> Backups { get; set; } = [];
 
     public List<string> CreatedDirs { get; set; } = [];
+
+    /// <summary>The game's gimex.dll was renamed to gimex_orig.dll for the gimex mod loader (Complete Collection).</summary>
+    public bool GimexRenamed { get; set; }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true)]

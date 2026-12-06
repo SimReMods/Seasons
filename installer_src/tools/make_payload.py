@@ -42,6 +42,9 @@ def main():
     ap.add_argument("--runtime", help="publish dir; its native libraries go into runtime/")
     ap.add_argument("--commit", default=os.environ.get("GITHUB_SHA"))
     ap.add_argument("--extra-zip", action="append", default=[], metavar="ZIP@EDITION", help="EDITION: steam, ea, cc or all")
+    ap.add_argument("--gimex-loader", metavar="ZIP",
+                    help="modloader_98_xp.zip from SimsModLoader: its gimex_loader.dll becomes the Complete Collection's "
+                         "gimex.dll (setup renames the game's own gimex.dll to gimex_orig.dll)")
     a = ap.parse_args()
 
     entries = {}
@@ -84,6 +87,16 @@ def main():
                         continue
                     add_entry(rel, ed, len(data), hashlib.sha256(data).hexdigest(),
                               ("zip", path, info.filename), os.path.basename(path))
+
+    # gimex mod loader: Complete Collection only (on every Windows; winmm.dll alone does not work for everyone)
+    if a.gimex_loader:
+        with zipfile.ZipFile(a.gimex_loader) as z:
+            name = next((n for n in z.namelist() if n.replace("\\", "/").rsplit("/", 1)[-1].lower() == "gimex_loader.dll"), None)
+            if not name:
+                sys.exit(f"{a.gimex_loader} has no gimex_loader.dll")
+            data = z.read(name)
+        add_entry("gimex.dll", "cc", len(data), hashlib.sha256(data).hexdigest(),
+                  ("zip", a.gimex_loader, name), os.path.basename(a.gimex_loader))
 
     for edition in EDITIONS:
         mods = sorted(e["path"] for e in entries.values() if e["variant"] == edition and e["path"].lower().startswith("mods/"))

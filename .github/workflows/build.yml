@@ -108,11 +108,13 @@ jobs:
               echo "::warning::$BASE_URL/$name is not available"
             fi
           done
-          # mod loader for Windows 95..7 (gimex_loader.dll in place of gimex.dll; setup uses winmm.dll only on 8+): Windows 98 setup + manual zip
+          # gimex mod loader (gimex_loader.dll in place of the game's gimex.dll): Complete Collection only, on every
+          # Windows next to winmm.dll (which does not work for everyone; the 9x setup uses winmm.dll only on 8+)
           name=modloader_98_xp.zip
           if url=$(curl -fsSL --retry 3 -o "build/modloader/$name" -w '%{url_effective}' "$BASE_URL/$name"); then
             echo "$name: $url" >> build/modloader/sources.txt
             echo "old_loader=--old-loader build/modloader/$name" >> "$GITHUB_OUTPUT"
+            echo "gimex_loader=--gimex-loader build/modloader/$name" >> "$GITHUB_OUTPUT"
           else
             rm -f "build/modloader/$name"
             missing=1
@@ -147,7 +149,7 @@ jobs:
         run: |
           v=${{ steps.version.outputs.version }}
           python installer_src/tools/make_payload.py --files install_files --docs installer_src/docs \
-            --runtime publish --version "$v" --out build/payload.zip ${{ steps.modloader.outputs.extra }}
+            --runtime publish --version "$v" --out build/payload.zip ${{ steps.modloader.outputs.extra }} ${{ steps.modloader.outputs.gimex_loader }}
           mkdir -p dist/pkg
           python installer_src/tools/append_payload.py publish/SeasonsSetup.exe build/payload.zip dist/pkg/SeasonsSetup.exe
           { echo "$v"; cat build/modloader/sources.txt; } > dist/pkg/version.txt
@@ -171,7 +173,7 @@ jobs:
         run: installer_9x\build.bat
       - name: Package Windows 9x setup
         run: |
-          python installer_9x/make_package.py build/payload.zip installer_9x/SETUP9X.EXE dist/win9x ${{ steps.modloader.outputs.old_loader }}
+          python installer_9x/make_package.py build/payload.zip installer_9x/SETUP9X.EXE dist/win9x
           cp dist/pkg/version.txt dist/win9x/version.txt
           (cd dist/win9x && 7z a -tzip -mx=5 ../TheSimsSeasons-Win98-WinXP-Win7.zip . > /dev/null)
 

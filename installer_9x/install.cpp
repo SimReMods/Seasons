@@ -3,7 +3,8 @@
 // Package (made by make_package.py), next to SETUP9X.EXE:
 //   DATA\MANIFEST.TXT   "version=<v>", then "<size><TAB><relative path>" per file, optionally followed by
 //                       "<TAB>new" (only on Windows 8 and newer: the winmm.dll mod loader) or
-//                       "<TAB>old<TAB><file in DATA>" (only on Windows 7 and older: the gimex.dll mod loader)
+//                       "<TAB>old<TAB><file in DATA>" (only on Windows 7 and older; no longer made by make_package.py)
+//                       gimex.dll, if there, is the gimex mod loader: installed on every Windows
 //   DATA\README.TXT     text shown by "More Information"
 //   DATA\<files>        the files to install (Complete Collection edition)
 //
@@ -211,8 +212,8 @@ BOOL LoadManifest()
     return g_files.n > 0;
 }
 
-// The winmm.dll mod loader needs Windows 7 or newer and keeps the game from starting on XP. Older Windows, and
-// Windows 7 as well, get gimex_loader.dll in place of the game's gimex.dll instead.
+// The winmm.dll mod loader needs Windows 7 or newer and keeps the game from starting on XP, so Windows 7 and older
+// only get the gimex loader (which newer Windows get next to winmm.dll, as winmm.dll does not work for everyone).
 BOOL IsOldWindows()
 {
     OSVERSIONINFOA v;
@@ -659,8 +660,9 @@ static BOOL InstallSteps(const char *game, State *s, ProgressFn progress, char *
     }
     if (ListFind(&g_files, GIMEX) < 0 && !UndoGimexRename(game, s, error)) return FALSE;
 
-    // gimex.dll mod loader (old Windows): the game's own gimex.dll is renamed to gimex_orig.dll, which the loader
-    // passes everything on to, and winmm.dll (the other loader, which keeps the game from starting on XP) is put aside.
+    // gimex.dll mod loader: the game's own gimex.dll is renamed to gimex_orig.dll, which the loader passes everything
+    // on to. Where the package leaves out winmm.dll (Windows 7 and older), a winmm.dll already in the game (another
+    // loader, which keeps the game from starting on XP) is put aside.
     if (ListFind(&g_files, GIMEX) >= 0 && ListFind(&s->files, GIMEX) < 0)
     {
         char gimex[MAX_PATH], orig[MAX_PATH];
@@ -679,7 +681,8 @@ static BOOL InstallSteps(const char *game, State *s, ProgressFn progress, char *
             s->gimexRenamed = TRUE;
         }
     }
-    if (ListFind(&g_files, GIMEX) >= 0 && ListFind(&s->files, WINMM) < 0 && ListFind(&s->backups, WINMM) < 0)
+    if (ListFind(&g_files, GIMEX) >= 0 && ListFind(&g_files, WINMM) < 0 &&
+        ListFind(&s->files, WINMM) < 0 && ListFind(&s->backups, WINMM) < 0)
     {
         Join(dest, game, WINMM);
         if (FileExists(dest))
