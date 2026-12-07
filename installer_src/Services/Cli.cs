@@ -35,6 +35,8 @@ internal static class Cli
                     var edition = args.Length > 2 ? args[2] : before?.Edition ?? GameEdition.Detect(game);
                     if (!GameEdition.IsValid(edition)) return Fail("edition must be steam, ea or cc", 2);
                     var action = ModInstaller.GetAction(before, payload.Version);
+                    if (before is not null && VersionUtil.ResetsInterests(before.Version, payload.Version))
+                        Console.Error.WriteLine("warning: upgrading from " + before.Version + " resets all sims' interests (known issue)");
                     var failAfter = int.TryParse(Environment.GetEnvironmentVariable("SEASONS_TEST_FAIL_AFTER"), out var n) ? n : -1;
                     var crashAfter = int.TryParse(Environment.GetEnvironmentVariable("SEASONS_TEST_CRASH_AFTER"), out var c) ? c : -1;
                     var copied = 0;

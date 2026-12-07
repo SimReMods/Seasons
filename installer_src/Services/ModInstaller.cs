@@ -490,6 +490,31 @@ public static class VersionUtil
 {
     public static bool IsPreRelease(string version) => Split(version).Pre.Length > 0;
 
+    /// <summary>Known issue: upgrading from 1.0.0-prerelease8 or older to a later version resets every sim's
+    /// interests (to random). Not decided by Compare: it orders 1.0.0-beta before 1.0.0-prerelease8.</summary>
+    public static bool ResetsInterests(string from, string to) => IsPrerelease8OrOlder(from) && !IsPrerelease8OrOlder(to);
+
+    public static string InterestResetQuestion(string from) =>
+        $"Known Issue: upgrading from {from} (prerelease8 or older) WILL RESET all sims' INTERESTS (to random).\n\n" +
+        "Do you accept it?";
+
+    public static string InterestResetAdvice(string to) =>
+        "If you restore the saved games backup made BEFORE Seasons was installed, then you can safely upgrade to " +
+        $"{to} WITHOUT resetting interests.";
+
+    private static bool IsPrerelease8OrOlder(string version)
+    {
+        var (core, pre) = Split(version);
+        for (var i = 0; i < 4; i++)
+        {
+            var c = Part(core, i).CompareTo(i == 0 ? 1 : 0);   // against 1.0.0.0
+            if (c != 0) return c < 0;
+        }
+        const string tag = "prerelease";
+        return pre.StartsWith(tag, StringComparison.OrdinalIgnoreCase)
+               && int.TryParse(new string(pre[tag.Length..].TakeWhile(char.IsDigit).ToArray()), out var n) && n <= 8;
+    }
+
     public static int Compare(string a, string b)
     {
         var (na, pa) = Split(a);

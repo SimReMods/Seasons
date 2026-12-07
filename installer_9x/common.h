@@ -84,6 +84,7 @@ BOOL IsGameRunning();
 BOOL LaunchGame(const char *dir);
 int CompareVersions(const char *a, const char *b);
 const char *ActionLabel(const char *installed);   // Install / Upgrade / Reinstall / Downgrade
+BOOL ResetsInterests(const char *installed);      // upgrading from it to this version resets sims' interests
 void PlayClick();
 void PlayStartup();
 void Pump(HWND dialog);

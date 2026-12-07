@@ -1260,6 +1260,29 @@ int CompareVersions(const char *a, const char *b)
     return (*pa && *pa != '+') ? 1 : (*pb && *pb != '+') ? -1 : 0;
 }
 
+// 1.0.0-prerelease8 or older (core version below 1.0.0, or 1.0.0-prereleaseN with N <= 8)
+static BOOL IsPrerelease8OrOlder(const char *v)
+{
+    char core[64], tag[11];
+    lstrcpynA(core, v, sizeof core);
+    for (char *p = core; *p; p++)
+        if (*p == '-' || *p == '+') { *p = 0; break; }
+    int c = CompareVersions(core, "1.0.0");
+    if (c != 0) return c < 0;
+    const char *pre = strchr(v, '-');
+    if (!pre) return FALSE;
+    lstrcpynA(tag, pre + 1, sizeof tag);
+    if (lstrcmpiA(tag, "prerelease") != 0 || pre[11] < '0' || pre[11] > '9') return FALSE;
+    return strtol(pre + 11, NULL, 10) <= 8;
+}
+
+// Known issue: upgrading from 1.0.0-prerelease8 or older resets every sim's interests (to random). Not decided by
+// CompareVersions: it orders 1.0.0-beta before 1.0.0-prerelease8.
+BOOL ResetsInterests(const char *installed)
+{
+    return installed && installed[0] && IsPrerelease8OrOlder(installed) && !IsPrerelease8OrOlder(g_version);
+}
+
 const char *ActionLabel(const char *installed)
 {
     if (!installed || !installed[0]) return "Install";

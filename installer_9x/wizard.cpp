@@ -590,6 +590,18 @@ static void OnNext()
             MessageBoxA(g_wiz, text, PRODUCT " Setup", MB_OK | MB_ICONEXCLAMATION);
             return;
         }
+        if (g_page == P_READY && ResetsInterests(g_installed))
+        {
+            wsprintfA(text, "Known Issue: upgrading from %s (prerelease8 or older) WILL RESET all sims' INTERESTS "
+                            "(to random).\n\nDo you accept it?", g_installed);
+            if (MessageBoxA(g_wiz, text, PRODUCT " Setup", MB_YESNO | MB_ICONEXCLAMATION | MB_DEFBUTTON2) != IDYES)
+            {
+                wsprintfA(text, "If you restore the saved games backup made BEFORE Seasons was installed, then you can "
+                                "safely upgrade to %s WITHOUT resetting interests.", g_version);
+                MessageBoxA(g_wiz, text, PRODUCT " Setup", MB_OK | MB_ICONINFORMATION);
+                return;
+            }
+        }
         Run();
         break;
     case P_FINISH:

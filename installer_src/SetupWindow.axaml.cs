@@ -197,6 +197,15 @@ public partial class SetupWindow : Window
                     await ShowMessageAsync("The Sims is running. Please close the game, then click " + NextButton.Content + " again.");
                     return;
                 }
+                if (!_remove && _state is not null && VersionUtil.ResetsInterests(_state.Version, _payload.Version))
+                {
+                    if (!await AskYesNoAsync(VersionUtil.InterestResetQuestion(_state.Version)))
+                    {
+                        await ShowMessageAsync(VersionUtil.InterestResetAdvice(_payload.Version));
+                        return;
+                    }
+                    if (_step != Step.Ready) return;
+                }
                 _history.Push(_step);
                 await RunAsync();
                 break;
