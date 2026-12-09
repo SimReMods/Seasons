@@ -14,7 +14,7 @@ ed10d6e24a9ae3b47df78301fee879ef  ExpansionPack5/TreesUnleashed.iff
 b994a1e75f081ebe36f5508bfadfa397  ExpansionPack6/ShrubsSuperstar.iff
 5e8a9e27d496e8f138d652310fed7091  ExpansionPack6/TVSuperStar.iff
 e61ab7d096a4c018cd7a3d7535ff5f89  ExpansionPack6/TreesSuperstar.iff
-d86a0d28e574f44f558a5ea3de6c871f  ExpansionPack7/CharmMaker.iff
+a2c0705c85066058b9d91b2b89b4390d  ExpansionPack7/CharmMaker.iff
 058dc874d2e3135b7a8a9dd892884783  ExpansionPack7/FlowersSpellbound.iff
 e327b98378760d50907cde8e186d61d1  ExpansionPack7/MagicMasterSpells.iff
 9235c9c962c26e78129139123492feaf  ExpansionPack7/PlantsSpellbound.iff
