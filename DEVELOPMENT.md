@@ -63,6 +63,7 @@ edition-specific files:
 | Eyedropper | `eyedropper_steam.zip`, `eyedropper_ea.zip`, `eyedropper_cc.zip` |
 | Catalog Badges | `catalog_badges_steam.zip`, `catalog_badges_ea.zip`, `catalog_badges_cc.zip` |
 | Mod Options | `mod_options_steam.zip`, `mod_options_ea.zip`, `mod_options_cc.zip` |
+| Trees Anywhere | `trees_anywhere_steam.zip`, `trees_anywhere_ea.zip`, `trees_anywhere_cc.zip` |
 
 Setup detects the game edition (Steam Legacy Collection / EA app Legacy / Complete Collection, overridable with
 "Game version..." in the install dialog) and installs only that edition's files; the install dialog lists the mods.
