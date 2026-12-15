@@ -1,4 +1,4 @@
-The Sims: Seasons - Seasons_2026-12-06
+The Sims: Seasons - Seasons_2026-12-15
 
 Install: copy the contents of this folder into your The Sims game folder
 (the folder that contains Sims.exe and GameData). Allow it to merge folders.
@@ -38,6 +38,7 @@ archives, which are not touched; deleting the loose file reverts to Maxis:
   GameData/Objects/Shrubs.iff
   GameData/Objects/TVs.iff
   GameData/Objects/Trees.iff
+  GameData/Objects/gardener.iff
   UIGraphics/Other/SetupDN.bmp
   UIGraphics/Other/SetupDu.bmp
   UIGraphics/Other/SetupFI.bmp
