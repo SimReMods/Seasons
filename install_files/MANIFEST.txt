@@ -11,7 +11,7 @@ e1f7042c6427ac31f6129dc50809dbc5  ExpansionPack4/Shrubs3.iff
 ac87643a346dd2e6b619f1e17c76259a  ExpansionPack5/GardenPlot.iff
 ed10d6e24a9ae3b47df78301fee879ef  ExpansionPack5/TreesUnleashed.iff
 3f87278ad265dd75a2ad508262467cf4  ExpansionPack6/PlantsSuperstar.iff
-b994a1e75f081ebe36f5508bfadfa397  ExpansionPack6/ShrubsSuperstar.iff
+3e8d75d02fa1cd82497b1b63e3bcd3d8  ExpansionPack6/ShrubsSuperstar.iff
 5e8a9e27d496e8f138d652310fed7091  ExpansionPack6/TVSuperStar.iff
 e61ab7d096a4c018cd7a3d7535ff5f89  ExpansionPack6/TreesSuperstar.iff
 a2c0705c85066058b9d91b2b89b4390d  ExpansionPack7/CharmMaker.iff
@@ -337,9 +337,10 @@ f6c713f5a87881b2387e954f0a786453  ExpansionPack8/SeasonsCarSnowcat.iff
 74225d13939400156f2af0d5540afe85  ExpansionPack8/SeasonsCareers.iff
 c534e5d6dcaa37dc86729dfedc4fcb52  ExpansionPack8/SeasonsCharms.iff
 e5a96deb6b539187cb006c39293776b8  ExpansionPack8/SeasonsCoal.iff
-8e806dc7da60fc78c89397fdf9bed467  ExpansionPack8/SeasonsController.iff
+67ba1e95dcdb09bc026ff4d1b6b36847  ExpansionPack8/SeasonsController.iff
 84fb558f6cd16a4f7d8f63adc047cd24  ExpansionPack8/SeasonsDestination.iff
 97339fff10208dc0cf26fe45e333294f  ExpansionPack8/SeasonsGift.iff
+d4d69eb14c3a03ce6ee70c58d69a3707  ExpansionPack8/SeasonsGrassKeeper.iff
 ab5fa084866f8722fa1c7a950db7fd34  ExpansionPack8/SeasonsQueen.iff
 4f2010b64ada974a9142df4ac077f97f  ExpansionPack8/SeasonsQueenCart.iff
 8decf886ff46cbdb32c5b0286c4fab96  ExpansionPack8/SeasonsQueenItems.iff
@@ -2024,7 +2025,7 @@ c20d6e5eed13f5b334ba7d6626737555  GameData/Objects/CarPortal.iff
 63d54eae35ed50cb711c3621291ca256  GameData/Objects/FlowersOutdoor.iff
 64d7960c5be6a7eefc94675866adb736  GameData/Objects/HotTub.iff
 c5b3bedc6be3b70160d00381e5b1b894  GameData/Objects/Plants.iff
-b055b356ab64ee0be4799aa01bb68b31  GameData/Objects/Shrubs.iff
+5cde60b80f579dc4b4dfb4fedd776092  GameData/Objects/Shrubs.iff
 601d7f6e9cff64ef3b1543515a1067f3  GameData/Objects/TVs.iff
 c8a3f6ff6f1449120c6106d38c041f89  GameData/Objects/Trees.iff
 ff20e7fafa43e74cce55d94f444d5b13  GameData/Objects/gardener.iff
