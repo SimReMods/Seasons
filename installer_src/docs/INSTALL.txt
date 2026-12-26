@@ -1,4 +1,4 @@
-The Sims: Seasons - Seasons_2026-12-21
+The Sims: Seasons - Seasons_2026-12-26
 
 Install: copy the contents of this folder into your The Sims game folder
 (the folder that contains Sims.exe and GameData). Allow it to merge folders.
@@ -30,7 +30,6 @@ archives, which are not touched; deleting the loose file reverts to Maxis:
   ExpansionPack7/TreesSpellbound.iff
   ExpansionPack7/VinePlot.iff
   ExpansionShared/trees2.iff
-  GameData/Global/Global.iff
   GameData/Objects/CarPortal.iff
   GameData/Objects/FlowersOutdoor.iff
   GameData/Objects/HotTub.iff
